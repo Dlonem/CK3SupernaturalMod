@@ -1,0 +1,131 @@
+﻿# Supernatural 2.44 round 7 -- hunters where the creatures are (zz_spn_244_hunters_rise_effects.txt).
+
+# CHARACTER scope (one of the dead man's family); scope:killer set. Old enough to remember it when grown, and not the
+# killer's own family, spouse or lover unless they would turn on him.
+spn_bereaved_can_register_trigger = {
+	is_alive = yes
+	age >= 12
+	NOT = { this = scope:killer }
+	# The killer's own family, spouse or lover only if they would turn on him (2.44 round 8, Thomas: "it depends about your
+	# relationship with your son").
+	OR = {
+		spn_would_turn_on_kin_trigger = { KIN = scope:killer }
+		NOR = {
+			is_close_or_extended_family_of = scope:killer
+			is_spouse_of = scope:killer
+			has_relation_lover = scope:killer
+		}
+	}
+	spn_has_supernatural_trait = no
+	# (A hunter is registered too: what killed his family is the one he looks for first. The riser and the onboarding
+	# triggers already leave hunters out.)
+}
+
+# COUNTY scope (an entry of spn_menace_counties). A creature's warm trail, fed on at least twice, with no hunter near it
+# (or one who has been near it three years), and nobody has taken it up here in twenty years.
+spn_trail_hunter_may_rise_trigger = {
+	is_landless_type_title = no
+	spn_trailsman_trail_is_warm_trigger = yes
+	has_variable = spn_menace_count
+	trigger_if = {
+		limit = { has_variable = spn_menace_count }
+		var:spn_menace_count >= 2
+	}
+	OR = {
+		var:spn_menace_kind ?= flag:vampire
+		var:spn_menace_kind ?= flag:werewolf
+		var:spn_menace_kind ?= flag:demon
+	}
+	# 2.44 (11 Dec, observer run 1218-1248: all 4 creature trails had a hunter near, 9 hunts in 30 years, no one rose): a hunter
+	# near it holds it for three years from the first year one was (spn_243_hunter_funnel). After that someone local may
+	# take it up after all; a monster hunt started there gives the hunters three more (supernatural_hunt's on_start).
+	OR = {
+		NOT = { has_variable = spn_trail_hunter_near }
+		AND = {
+			has_variable = spn_trail_near_since
+			NOT = { has_variable = spn_trail_near_grace }
+		}
+	}
+	NOT = { has_variable = spn_hunter_rose_here }
+	exists = title_province
+}
+
+# CHARACTER scope. scope:spn_hr_province (and scope:spn_hr_culprit) set. Who may take up the hunt: a grown mortal of the
+# AI who could become a hunter at all (spn_initiate.3001's own trigger), lives within a hunt's reach of the trail, is
+# not the culprit's own, and is not close to a player.
+spn_hunter_rise_candidate_trigger = {
+	is_alive = yes
+	is_ai = yes
+	is_adult = yes
+	age <= 50
+	is_imprisoned = no
+	is_physically_able_adult = yes
+	NOT = { has_trait = supernatural_hunter }
+	spn_has_supernatural_trait = no
+	is_witch_trigger = no
+	spn_is_valid_supernatural_target = yes
+	NOR = { has_trait = golem has_trait = demon0 has_trait = yaga }
+	# Someone who can act on it once he is a hunter: free to take the road (spn_hunter_free_to_ride_trigger), or a lord of
+	# a county or less who can host the Hunt himself.
+	OR = {
+		spn_hunter_free_to_ride_trigger = yes
+		AND = {
+			is_ruler = yes
+			highest_held_title_tier <= tier_county
+			spn_hunt_can_host_trigger = yes
+		}
+	}
+	location ?= { squared_distance = { target = scope:spn_hr_province value <= squared_distance_large } }
+	trigger_if = {
+		limit = { exists = scope:spn_hr_culprit }
+		NOT = { this = scope:spn_hr_culprit }
+		# The culprit's own (kin, spouse, lover) only if they would turn on him.
+		OR = {
+			spn_would_turn_on_kin_trigger = { KIN = scope:spn_hr_culprit }
+			NOR = {
+				is_close_or_extended_family_of = scope:spn_hr_culprit
+				is_spouse_of = scope:spn_hr_culprit
+				has_relation_lover = scope:spn_hr_culprit
+			}
+		}
+	}
+	NOT = {
+		any_player = {
+			OR = {
+				is_close_or_extended_family_of = prev
+				is_consort_of = prev
+			}
+		}
+	}
+}
+
+# CHARACTER scope. KIN = a creature in this character's own family (or spouse, or lover). He would hunt his own: his
+# rival or nemesis, or someone he despises.
+spn_would_turn_on_kin_trigger = {
+	OR = {
+		has_relation_rival = $KIN$
+		has_relation_nemesis = $KIN$
+		opinion = { target = $KIN$ value <= -40 }
+	}
+}
+
+# CHARACTER scope. Someone who has just lost family to a creature and could take up the hunt over it (spn_bereaved.0001,
+# which is sent only to a player or a player's heir and asks is_ai = no itself). The same tests as spn_initiate.3001's own
+# trigger, and not one who has already answered.
+spn_bereaved_onboarding_trigger = {
+	spn_bereaved_can_hunt_trigger = yes
+	NOT = { has_character_flag = spn_bereaved_let_rest }
+	NOT = { has_character_flag = spn_bereaved_seeking }
+}
+
+# CHARACTER scope. The tests of spn_initiate.3001's own trigger, and grown: someone who could become a hunter at all. Asked
+# by Someone Who Knows and The Family Business, where the seeking flag is set (2.44 round 8 review).
+spn_bereaved_can_hunt_trigger = {
+	is_alive = yes
+	is_adult = yes
+	NOT = { has_trait = supernatural_hunter }
+	spn_has_supernatural_trait = no
+	is_witch_trigger = no
+	spn_is_valid_supernatural_target = yes
+	NOR = { has_trait = golem has_trait = demon0 has_trait = yaga }
+}

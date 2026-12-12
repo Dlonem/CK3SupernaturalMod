@@ -25,6 +25,11 @@ spn_hunt.0001 = {
 	title = spn_hunt.0001.t
 	desc = {
 		first_valid = {
+			# 2.44 (hook rank 2): someone came to court about it (spn_hook_petition_effect). Any count, any kind.
+			triggered_desc = {
+				trigger = { exists = scope:spn_hunt_petition }
+				desc = spn_hunt.0001.desc_petition
+			}
 			triggered_desc = {
 				trigger = {
 					has_trait = supernatural_hunter
@@ -601,7 +606,12 @@ spn_hunt.0101 = {
 	option = {
 		name = spn_hunt.0101.a
 		spn_hunt_chance_change_effect = { VALUE = 10 }
-		ai_chance = { base = 60 }
+		ai_chance = {
+			base = 60
+			modifier = { add = 20 has_trait = compassionate }
+			modifier = { add = 15 has_trait = patient }
+			modifier = { add = -15 has_trait = impatient }
+		}
 	}
 	# Press them.
 	option = {
@@ -629,6 +639,11 @@ spn_hunt.0101 = {
 			modifier = { add = 20 has_trait = callous }
 			modifier = { add = 20 has_trait = impatient }
 			modifier = { add = -20 has_trait = compassionate }
+			modifier = { add = 20 intrigue >= 14 }
+			modifier = { add = -15 intrigue < 8 }
+		}
+		stress_and_fulfillment_impact = {
+			compassionate = minor_stress_impact_gain
 		}
 	}
 }
@@ -752,6 +767,12 @@ spn_hunt.0103 = {
 			modifier = { add = 30 has_trait = sadistic }
 			modifier = { add = 15 has_trait = lazy }
 			modifier = { add = -50 has_trait = just }
+			modifier = { add = -30 has_trait = compassionate }
+		}
+		stress_and_fulfillment_impact = {
+			compassionate = medium_stress_impact_gain
+			just = medium_stress_impact_gain
+			sadistic = minor_stress_impact_loss
 		}
 	}
 }
@@ -1351,6 +1372,15 @@ spn_hunt.0110 = {
 	immediate = {
 		spn_hunt_bind_scopes_effect = yes
 		scope:spn_culprit = { save_scope_as = spn_defender }
+		# 2.44 (round 6 review): a last stand belongs to the fight it was made in. A hunter who pressed on against an
+		# informer earlier in this hunt, and lived, used to carry the mark to this door, where losing then killed him
+		# with no Overmatched. The mark is set again by Press on if he comes to that.
+		scope:spn_hunt_activity = {
+			if = {
+				limit = { has_variable = spn_hunt_final_stand }
+				remove_variable = spn_hunt_final_stand
+			}
+		}
 		spn_hunt_compute_fight_bonus_effect = yes
 	}
 
@@ -1373,7 +1403,14 @@ spn_hunt.0110 = {
 		custom_tooltip = spn_hunt.0110.b.tt
 		if = {
 			limit = { scope:spn_culprit = { OR = { has_trait = supernatural_vampire has_trait = supernatural_hybrid } } }
-			scope:spn_hunt_activity = { change_variable = { name = spn_hunt_fight_bonus add = 15 } }
+			scope:spn_hunt_activity = {
+				# 2.44: the mark is what the duel ("Let the day in") and a later reading of the bonus go by; never added twice
+				if = {
+					limit = { NOT = { has_variable = spn_hunt_waited_daylight } }
+					change_variable = { name = spn_hunt_fight_bonus add = 15 }
+					set_variable = { name = spn_hunt_waited_daylight value = yes }
+				}
+			}
 		}
 		ai_chance = {
 			base = 30
@@ -1402,7 +1439,14 @@ spn_hunt.0110 = {
 			}
 		}
 		custom_tooltip = spn_hunt.0110.c.tt
-		scope:spn_hunt_activity = { change_variable = { name = spn_hunt_fight_bonus add = 10 } }
+		scope:spn_hunt_activity = {
+			# 2.44: the mark is what the duel ("Call the county's men in") and a later reading of the bonus go by; never added twice
+			if = {
+				limit = { NOT = { has_variable = spn_hunt_brought_men } }
+				change_variable = { name = spn_hunt_fight_bonus add = 10 }
+				set_variable = { name = spn_hunt_brought_men value = yes }
+			}
+		}
 		ai_chance = {
 			base = 40
 			modifier = { add = 20 has_trait = craven }
@@ -1497,6 +1541,21 @@ spn_hunt.0221 = {
 		name = spn_hunt.0221.a
 		custom_tooltip = spn_hunt.0221.a.tt
 		spn_hunt_not_the_man_fight_effect = yes # 2.40 (WORK-ORDER-2.40 D6): one body, shared with its hunt-window twin
+		stress_and_fulfillment_impact = {
+			compassionate = medium_stress_impact_gain
+			just = minor_stress_impact_gain
+			sadistic = minor_stress_impact_loss
+		}
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = zealous }
+			modifier = { add = 20 has_trait = wrathful }
+			modifier = { add = 15 has_trait = callous }
+			modifier = { add = 15 has_trait = sadistic }
+			modifier = { add = 10 has_trait = impatient }
+			modifier = { add = -35 has_trait = compassionate }
+			modifier = { add = -25 has_trait = just }
+		}
 	}
 	# Stand aside. I came for the one who made you.
 	#
@@ -1507,6 +1566,13 @@ spn_hunt.0221 = {
 		name = spn_hunt.0221.b
 		custom_tooltip = spn_hunt.0221.b.tt
 		spn_hunt_not_the_man_stand_aside_effect = yes # 2.40 (WORK-ORDER-2.40 D6): one body, shared with its hunt-window twin
+		ai_chance = {
+			base = 50
+			modifier = { add = 30 has_trait = compassionate }
+			modifier = { add = 30 has_trait = just }
+			modifier = { add = 10 has_trait = forgiving }
+			modifier = { add = -15 has_trait = wrathful }
+		}
 	}
 }
 
@@ -1713,6 +1779,7 @@ spn_hunt.0200 = {
 			modifier = { add = -20 has_trait = brave }
 			# The better known he is, the more sense a locked cellar makes.
 			modifier = { add = 25 scope:spn_hunter = { spn_hunter_reputation_value >= 2 } }
+			modifier = { add = 15 intrigue >= 14 }
 		}
 	}
 	# 2.35g -- THERE IS WORSE THAN ME IN THIS LAND. Thomas: "I try to negotiate with the hunter and say,
@@ -1879,37 +1946,9 @@ spn_hunt.0200 = {
 			}
 		}
 		custom_tooltip = spn_hunt.0200.f.tt
-		# 2.37 -- never a second form on top of one he already wears, and never cut a permanent form to 30 days.
-		if = {
-			limit = { is_shapeshifted_trigger = no }
-			add_character_modifier = { modifier = POD_werewolf_form_lupus_modifier days = 30 }
-			add_character_flag = { flag = POD_bald_look_flag days = 30 }
-		}
-		# Seen. The hunter, and everyone who rode with him. A creature already known as what it is has no
-		# secret left to lose here, and random_secret simply matches nothing.
-		hidden_effect = {
-			save_temporary_scope_as = spn_hunt_the_wolf
-			scope:spn_hunter = { add_to_list = spn_hunt_saw_the_wolf }
-			scope:spn_hunt_activity ?= {
-				every_attending_character = {
-					limit = { has_trait = supernatural_hunter  NOT = { this = scope:spn_hunter } }
-					add_to_list = spn_hunt_saw_the_wolf
-				}
-			}
-			every_in_list = {
-				list = spn_hunt_saw_the_wolf
-				save_temporary_scope_as = spn_hunt_witness
-				scope:spn_hunt_the_wolf = {
-					if = {
-						limit = { has_trait = supernatural_hybrid }
-						spn_give_knowledge_of_hybrid_secret = { CHARACTER = scope:spn_hunt_witness }
-					}
-					else = {
-						spn_give_knowledge_of_lycan_secret = { CHARACTER = scope:spn_hunt_witness }
-					}
-				}
-			}
-		}
+		# 2.44: the change, and who sees it, moved word for word to spn_hunt_let_it_out_effect (zz_spn_244_duel_effects.txt).
+		# The duel's own "Let it out" is the same thing done in the middle of the fight.
+		spn_hunt_let_it_out_effect = yes
 		# 2.37 -- THE CARD (§11.1). The hide does not miss: no fight. spn_hunt_defender_won_effect with the final stand
 		# set banks the memory, the XP and the county's count, weighs the rite, and kills the hunter last.
 		if = {
@@ -1991,6 +2030,12 @@ spn_hunt.0200 = {
 			modifier = { add = -30 has_trait = compassionate }
 			modifier = { add = -20 has_trait = brave }
 		}
+		stress_and_fulfillment_impact = {
+			compassionate = medium_stress_impact_gain
+			just = minor_stress_impact_gain
+			brave = minor_stress_impact_gain
+			callous = minor_stress_impact_loss
+		}
 	}
 	# Make them an offer: fifty gold now and silence bought (The Price of Silence). Elders only.
 	option = {
@@ -2025,7 +2070,7 @@ spn_hunt.0200 = {
 		save_scope_as = spn_guarded
 		var:spn_silverback_guard = { save_scope_as = spn_defender }
 		scope:spn_hunter = { spn_hunt_compute_fight_bonus_effect = yes }
-		spn_hunt_fight_effect = { DEFENDER = scope:spn_defender }
+		spn_hunt_fight_roll_effect = { DEFENDER = scope:spn_defender } # 2.44: the roll by name (You Answered for... follows at once)
 		scope:spn_defender = { trigger_event = spn_hide.0370 }
 		ai_chance = {
 			base = 50
@@ -2296,6 +2341,16 @@ spn_hunt.0230 = {
 			modifier = { add = 25 has_trait = deceitful }
 			modifier = { add = 25 has_trait = vengeful }
 			modifier = { add = 20 exists = scope:spn_culprit this = scope:spn_culprit }
+			modifier = { add = -30 has_trait = honest }
+			modifier = { add = -30 has_trait = just }
+			modifier = { add = -20 has_trait = compassionate }
+		}
+		stress_and_fulfillment_impact = {
+			honest = medium_stress_impact_gain
+			just = minor_stress_impact_gain
+			compassionate = minor_stress_impact_gain
+			deceitful = minor_stress_impact_loss
+			vengeful = minor_stress_impact_loss
 		}
 	}
 	# "Yes. It was [culprit]."
@@ -2414,6 +2469,12 @@ spn_hunt.0240 = {
 			modifier = { add = 25 gold < 50 }
 			modifier = { add = -40 has_trait = just }
 			modifier = { add = -40 has_trait = zealous }
+		}
+		stress_and_fulfillment_impact = {
+			just = medium_stress_impact_gain
+			honest = minor_stress_impact_gain
+			zealous = minor_stress_impact_gain
+			greedy = minor_stress_impact_loss
 		}
 	}
 	# Refuse. The insult is worth +5 in the fight that follows.
@@ -2579,6 +2640,29 @@ spn_hunt.0205 = {
 	option = {
 		name = spn_hunt.0205.a
 		custom_tooltip = spn_hunt.0205.a.tt
+		# 2.44 (Thomas, 9 Dec): THE SLAYER'S LEGEND, banked by spn_hunt_hunter_won_effect while the creature lived. Paid on
+		# this answer and not before it: the other answer takes the creature in alive. Root is the hunter, the founder.
+		if = {
+			limit = {
+				scope:spn_defender = {
+					has_variable = spn_hunt_slayer_legend
+					is_imprisoned = no
+				}
+				scope:spn_hunt_activity ?= { exists = activity_location }
+			}
+			scope:spn_hunt_activity.activity_location = { save_scope_as = spn_slayer_province }
+			spn_244_slayer_legend_effect = yes
+			hidden_effect = { spn_tc_bump_effect = { NAME = spn_tc_slayer } }
+		}
+		ai_chance = {
+			base = 60
+			modifier = { add = 30 has_trait = zealous }
+			modifier = { add = 20 has_trait = wrathful }
+			modifier = { add = 20 has_trait = vengeful }
+			modifier = { add = 15 has_trait = sadistic }
+			modifier = { add = -15 has_trait = compassionate }
+			modifier = { add = -20 has_trait = forgiving }
+		}
 	}
 
 	# 2.35a -- and the one it was not, if there is anything left of one. A creature that has already lost
@@ -2606,6 +2690,11 @@ spn_hunt.0205 = {
 			modifier = { add = -40 has_trait = zealous }
 			modifier = { add = -30 has_trait = wrathful }
 			modifier = { add = -25 has_trait = sadistic }
+		}
+		stress_and_fulfillment_impact = {
+			compassionate = minor_stress_impact_loss
+			vengeful = minor_stress_impact_gain
+			sadistic = minor_stress_impact_gain
 		}
 	}
 

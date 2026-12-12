@@ -101,6 +101,7 @@ spn_mark_menace_effect = {
 	spn_tc_bump_effect = { NAME = spn_tc_marks } # 2.41 boot 7: the census line
 	$CULPRIT$ = { save_scope_as = spn_mm_culprit }
 	$COUNTY$ = { save_scope_as = spn_mm_county }
+	save_temporary_scope_value_as = { name = spn_mm_hidden value = no } # 2.44: set on every mark, yes only below (plague)
 	if = {
 		limit = {
 			scope:spn_mm_county = {
@@ -119,8 +120,27 @@ spn_mark_menace_effect = {
 		# 2.41 (WORK-ORDER-2.41 §1.5) -- never for a man. One murder is a murder; two in a year in one county is a killer,
 		# so a human trail only ever opens on the whisper's second death.
 		save_temporary_scope_value_as = { name = spn_mm_kind value = flag:$KIND$ }
+		# 2.44 (WORK-ORDER-2.44 section 5, rank 3): PLAGUE HIDES THE FEEDING. On clean ground in a county with a live
+		# epidemic, a creature's incident is taken for the plague: no roll to be noticed, no whisper, no fear (scope:spn_mm_hidden,
+		# read by the three blocks below and by spn_menace_after_mark_effect). An open trail is not hidden: escalation is
+		# never in doubt. A man's knife is not taken for plague either. Pairs with C1, where creatures stop catching it.
 		if = {
-			limit = { NOT = { scope:spn_mm_kind = flag:human } }
+			limit = {
+				NOT = { scope:spn_mm_kind = flag:human }
+				scope:spn_mm_county = { spn_county_has_plague_trigger = yes }
+			}
+			save_temporary_scope_value_as = { name = spn_mm_hidden value = yes }
+			spn_tc_bump_effect = { NAME = spn_tc_plague_hidden }
+			# The incident dedupe still has to happen (as on the whisper's path below).
+			scope:spn_mm_culprit = {
+				add_character_flag = { flag = spn_menace_marked_recently days = 3 }
+			}
+		}
+		if = {
+			limit = {
+				NOT = { scope:spn_mm_kind = flag:human }
+				NOT = { scope:spn_mm_hidden ?= yes } # 2.44: plague
+			}
 			random = {
 				chance = spn_menace_first_notice_$SEVERITY$_value
 				spn_open_menace_trail_effect = { COUNTY = scope:spn_mm_county CULPRIT = scope:spn_mm_culprit KIND = $KIND$ SEVERITY = $SEVERITY$ }
@@ -129,12 +149,13 @@ spn_mark_menace_effect = {
 		# If the roll failed, the county still half-remembers. Tested on the MODIFIER rather than on the roll,
 		# because the roll's own result is not a thing script can read afterwards.
 		if = {
-			limit = { scope:spn_mm_county = { NOT = { has_county_modifier = spn_menace_modifier } } }
+			limit = {
+				scope:spn_mm_county = { NOT = { has_county_modifier = spn_menace_modifier } }
+				NOT = { scope:spn_mm_hidden ?= yes } # 2.44: plague
+			}
 			scope:spn_mm_county = {
-				set_variable = { name = spn_menace_whisper value = scope:spn_mm_culprit years = 1 }
-				# 2.41 (B1) -- what the whisper was, so the culprit keeps it when a second incident opens the trail.
-				set_variable = { name = spn_menace_whisper_kind value = flag:$KIND$ years = 1 }
-				set_variable = { name = spn_menace_whisper_sev value = flag:$SEVERITY$ years = 1 }
+				# 2.44: through the whisper's one writer, which also lists the county for hunters (zz_spn_244_effects.txt).
+				spn_menace_whisper_effect = { CULPRIT = scope:spn_mm_culprit KIND = $KIND$ SEVERITY = $SEVERITY$ }
 			}
 			# The incident dedupe still has to happen, or a feed that ends in a kill rolls twice for one night.
 			# spn_open_menace_trail_effect sets this itself on the other path; this is the whisper's copy.
@@ -148,7 +169,10 @@ spn_mark_menace_effect = {
 	# kills does not: one murder is a murder (the 2.41 rule for human trails).
 	save_temporary_scope_value_as = { name = spn_mf_kind value = flag:$KIND$ }
 	if = {
-		limit = { NOT = { scope:spn_mf_kind = flag:human } }
+		limit = {
+			NOT = { scope:spn_mf_kind = flag:human }
+			NOT = { scope:spn_mm_hidden ?= yes } # 2.44: taken for the plague, so nobody is afraid of a creature
+		}
 		scope:spn_mm_county = {
 			spn_menace_fear_rise_effect = yes
 			spn_menace_market_effect = yes # 2.41 Silk & Silver: the market feels it too (zz_spn_241_silk_effects.txt)
@@ -238,6 +262,11 @@ spn_open_menace_trail_effect = {
 		if = { limit = { has_variable = spn_menace_whisper } remove_variable = spn_menace_whisper }
 		if = { limit = { has_variable = spn_menace_whisper_kind } remove_variable = spn_menace_whisper_kind }
 		if = { limit = { has_variable = spn_menace_whisper_sev } remove_variable = spn_menace_whisper_sev }
+		# 2.44: and off the hunters' list of whispers (spn_menace_whisper_effect, zz_spn_244_effects.txt).
+		if = {
+			limit = { is_target_in_global_variable_list = { name = spn_whisper_counties target = this } }
+			remove_list_global_variable = { name = spn_whisper_counties target = this }
+		}
 		spn_trail_history_open_effect = yes # 2.41 boot 7: before the modifier, so it can tell a new trail from a refreshed one
 		add_county_modifier = { modifier = spn_menace_modifier years = 5 }
 		# 2.35d -- AND THE WORLD KEEPS A LIST. There is no global county iterator in CK3, so without this the
@@ -737,8 +766,11 @@ spn_menace_clear_county_effect = {
 	save_temporary_scope_as = spn_cc_county
 	var:spn_menace_culprit ?= {
 		if = {
-			limit = { is_target_in_variable_list = { name = spn_my_trails target = scope:spn_cc_county } }
-			remove_list_variable = { name = spn_my_trails target = scope:spn_cc_county }
+			limit = { is_alive = yes } # 2.44: the dead hold no variables (error.log 27 Nov); nested, because siblings are not short-circuited
+			if = {
+				limit = { is_target_in_variable_list = { name = spn_my_trails target = scope:spn_cc_county } }
+				remove_list_variable = { name = spn_my_trails target = scope:spn_cc_county }
+			}
 		}
 	}
 	if = {
@@ -749,6 +781,7 @@ spn_menace_clear_county_effect = {
 	if = { limit = { has_variable = spn_menace_kind }     remove_variable = spn_menace_kind }
 	if = { limit = { has_variable = spn_menace_count }    remove_variable = spn_menace_count }
 	if = { limit = { has_variable = spn_menace_notified } remove_variable = spn_menace_notified }
+	if = { limit = { has_variable = spn_menace_petitioned } remove_variable = spn_menace_petitioned } # 2.44: the court petition
 	# 2.41 boot 7 -- every name on the ledger forgets the county, and the county keeps the year it went cold.
 	spn_trail_history_end_effect = yes
 	# 2.41 (B1) -- every writer that clears a trail clears its ledger with it.
@@ -757,6 +790,12 @@ spn_menace_clear_county_effect = {
 	spn_menace_fear_remove_effect = yes
 	if = { limit = { has_variable = spn_menace_fear } remove_variable = spn_menace_fear }
 	spn_menace_market_clear_effect = yes
+	# 2.44 round 7: the families who lost someone to it stop waiting on this trail (each keeps spn_bereaved_by).
+	if = { limit = { has_variable_list = spn_bereaved_here } clear_variable_list = spn_bereaved_here }
+	if = { limit = { has_variable_list = spn_bereaved_pending_here } clear_variable_list = spn_bereaved_pending_here }
+	if = { limit = { has_variable = spn_trail_hunter_near } remove_variable = spn_trail_hunter_near }
+	if = { limit = { has_variable = spn_trail_near_since } remove_variable = spn_trail_near_since } # 2.44 (11 Dec)
+	if = { limit = { has_variable = spn_trail_near_grace } remove_variable = spn_trail_near_grace } # 2.44 (11 Dec)
 	# 2.41 boot 6 -- and leaves the world's list (untimed since boot 6).
 	if = {
 		limit = { is_target_in_global_variable_list = { name = spn_menace_counties target = this } }

@@ -16,7 +16,7 @@ every released version stays available. The files here are the same files the Wo
 
 Take the archive from the [latest release](https://github.com/Dlonem/CK3SupernaturalMod/releases/latest).
 
-2.41 and later are built for CK3 1.21 (Silk & Silver is not required). On CK3 1.20, take
+2.44 is built for CK3 1.21.1 (Silk & Silver is not required). On CK3 1.20, take
 [v2.40](https://github.com/Dlonem/CK3SupernaturalMod/releases/tag/v2.40). On CK3 1.19 (for example, to keep playing
 A Game of Thrones until it is updated), take [v2.35a](https://github.com/Dlonem/CK3SupernaturalMod/releases/tag/v2.35a),
 the last version built for 1.19.

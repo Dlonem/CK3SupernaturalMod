@@ -65,6 +65,10 @@ spn_trail_history_open_effect = {
 			set_variable = { name = spn_trail_times value = 1 }
 		}
 		if = { limit = { has_variable = spn_trail_ended_year } remove_variable = spn_trail_ended_year }
+		# 2.44 (11 Dec): a new trail starts its own three years (spn_243_hunter_funnel). The last one's modifier can run out
+		# before the January census clears what it left.
+		if = { limit = { has_variable = spn_trail_near_since } remove_variable = spn_trail_near_since }
+		if = { limit = { has_variable = spn_trail_near_grace } remove_variable = spn_trail_near_grace }
 		if = {
 			limit = { NOT = { is_target_in_global_variable_list = { name = spn_trail_history target = this } } }
 			add_to_global_variable_list = { name = spn_trail_history target = this }
@@ -144,6 +148,18 @@ spn_trail_census_before_effect = {
 			}
 		}
 	}
+	# 2.44 round 7: a merchant family's title that the census listed before 2.44 (spn_menace_world_census) leaves the list.
+	# Nothing is cleared on it: it never held a trail of its own.
+	every_in_global_list = {
+		variable = spn_menace_counties
+		limit = { is_landless_type_title = yes }
+		add_to_global_variable_list = { name = spn_menace_landless_tmp target = this }
+	}
+	every_in_global_list = {
+		variable = spn_menace_landless_tmp
+		remove_list_global_variable = { name = spn_menace_counties target = this }
+	}
+	clear_global_variable_list = spn_menace_landless_tmp
 	every_in_global_list = {
 		variable = spn_menace_counties
 		limit = { NOT = { has_county_modifier = spn_menace_modifier } }
@@ -246,6 +262,7 @@ spn_trail_census_after_effect = {
 	spn_tc_init_effect = { NAME = spn_tc_out_aborted } # 2.42
 	spn_243_hunter_funnel_roll_effect = yes # 2.43: the hunter funnel (zz_spn_243_hunter_funnel_effects.txt)
 	debug_log = spn_trail_census_log
+	spn_census_244_effect = yes # 2.44: whispers, rumours, plague, and the census by region (zz_spn_244_effects.txt)
 }
 
 # ACTIVITY scope (the Hunt's on_invalidated and on_host_death, BEFORE spn_hunt_running_close_effect). 2.42, 21 Nov 2026:

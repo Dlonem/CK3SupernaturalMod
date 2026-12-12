@@ -1,0 +1,826 @@
+﻿namespace = spn_hook
+
+# Supernatural 2.44 -- the hooks into vanilla (WORK-ORDER-2.44 section 5; Thomas, 8 Dec: ranks 1 to 3). Fired from
+# zz_spn_244_on_actions.txt through the effects in zz_spn_244_effects.txt, which pick the people. Each
+# rests for years once seen (spn_hook_cd_*; the Thirst shares spn_mo_cd_feast with the yearly moment The Feast), and
+# none comes within two months of another flavour event.
+#
+# 2.44 second round (Thomas, 9 Dec): activity events, so that each opens in the activity's own window as vanilla's do
+# (2.40 D6: a map popup in the middle of an activity is what confused him on the Hunt); the AI gets them too and
+# chooses by its traits (ai_chance); and two for each kind: 0050 and 0060 for wolves and hybrids, 0070 and 0080 for
+# mages, as the hunters have 0010 and 0040 and the vampires 0001 and 0035. The slayer's legend is paid in It Is Done
+# (spn_hunt.0205, 10_spn_hunt_events.txt).
+
+# THE THIRST AT THE TABLE. A vampire or hybrid at a feast or a wedding banquet.
+spn_hook.0001 = {
+	type = activity_event
+	title = spn_hook.0001.t
+	desc = spn_hook.0001.desc
+	theme = feast_activity
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:spn_hook_victim
+		animation = happiness
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:spn_hook_victim
+		scope:spn_hook_victim = { is_alive = yes }
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		# One rest with the yearly moment "The Feast" (spn_moment.0007), whose flag and memory these are.
+		add_character_flag = { flag = spn_mo_cd_feast years = 15 }
+		set_variable = { name = spn_last_moment value = flag:feast }
+	}
+
+	# Feed, as the feeding events do (10_spn_gain_power_events.txt): the blood, the victim's mark, and now and then
+	# somebody talks (vf_mark_fed_on_effect; the talk is placed at the activity).
+	option = {
+		name = spn_hook.0001.a
+		ai_chance = {
+			base = 50
+			modifier = { add = 20 has_trait = gluttonous }
+			modifier = { add = 10 has_trait = impatient }
+			modifier = { add = 10 has_trait = sadistic }
+			modifier = { add = -20 has_trait = temperate }
+			modifier = { add = -20 has_trait = compassionate }
+		}
+		spn_moment_xp_effect = { XP = 5 }
+		vf_mark_fed_on_effect = { VICTIM = scope:spn_hook_victim }
+		add_stress = minor_stress_impact_loss
+	}
+	# 2.44 round 3 (Thomas, 9 Dec): a vampire who is also a mage of any path can take what he needs without a mark
+	# anyone could talk about. The price is spn_hook_mage_price_effect (Power Saturation, or stress for a True Witch); the
+	# more learned, the likelier an AI chooses it.
+	option = {
+		name = spn_hook.0001.c
+		# Round 5: both icons, so the option says why it is there (the creature and the mage). An icon shows only for a trait held.
+		trait = supernatural_vampire
+		trait = supernatural_hybrid
+		trait = archmage
+		trait = warlock
+		trait = true_witch
+		trigger = {
+			spn_finished_practitioner_trigger = yes
+			is_false_mage = no
+			OR = {
+				can_spend_standard_ps_trigger = yes
+				spn_hook_witch_pays_herself_trigger = yes
+			}
+		}
+		spn_hook_mage_price_effect = yes
+		spn_moment_xp_effect = { XP = 5 }
+		vf_mark_fed_unseen_effect = { VICTIM = scope:spn_hook_victim }
+		add_stress = minor_stress_impact_loss
+		ai_chance = {
+			base = 30
+			modifier = { add = 10 learning >= 10 }
+			modifier = { add = 10 learning >= 15 }
+			modifier = { add = 10 learning >= 20 }
+			modifier = { add = 20 has_trait = paranoid }
+			modifier = { add = 10 has_trait = patient }
+		}
+	}
+	option = {
+		name = spn_hook.0001.b
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = temperate }
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = 20 has_trait = compassionate }
+			modifier = { add = 10 has_trait = paranoid }
+		}
+		add_stress = minor_stress_impact_gain
+	}
+}
+
+# ACROSS THE TABLE. A hunter at a feast, a wedding or a tournament, and a guest whose secret he does not know.
+spn_hook.0010 = {
+	type = activity_event
+	title = spn_hook.0010.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = {
+					scope:spn_hook_creature = {
+						has_trait = supernatural_vampire
+						NOT = { has_trait = supernatural_hybrid }
+					}
+				}
+				desc = spn_hook.0010.desc_vampire
+			}
+			desc = spn_hook.0010.desc_wolf
+		}
+	}
+	theme = secret
+	left_portrait = {
+		character = root
+		animation = paranoia
+	}
+	right_portrait = {
+		character = scope:spn_hook_creature
+		animation = personality_cynical
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:spn_hook_creature
+		scope:spn_hook_creature = { is_alive = yes }
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_across years = 10 }
+	}
+
+	option = {
+		name = spn_hook.0010.a
+		ai_chance = {
+			base = 50
+			modifier = { add = 20 has_trait = diligent }
+			modifier = { add = 20 has_trait = paranoid }
+			modifier = { add = 10 has_trait = zealous }
+			modifier = { add = -20 has_trait = lazy }
+		}
+		scope:spn_hook_creature = { spn_hook_reveal_kind_secret_effect = { CHARACTER = root } }
+		add_trait_xp = { trait = supernatural_hunter track = monster_hunting value = 3 }
+	}
+	option = {
+		name = spn_hook.0010.b
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = content }
+			modifier = { add = 20 has_trait = trusting }
+			modifier = { add = 10 has_trait = lazy }
+		}
+	}
+}
+
+# THE WOLF AT THE WEDDING. A werewolf or hybrid at a wedding banquet.
+spn_hook.0020 = {
+	type = activity_event
+	title = spn_hook.0020.t
+	desc = spn_hook.0020.desc
+	theme = wedding_banquet_activity
+	left_portrait = {
+		character = root
+		animation = worry
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_wolf years = 15 }
+	}
+
+	option = {
+		name = spn_hook.0020.a
+		ai_chance = {
+			base = 50
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = 20 has_trait = paranoid }
+			modifier = { add = 10 has_trait = temperate }
+		}
+		add_prestige = minor_prestige_loss
+	}
+	option = {
+		name = spn_hook.0020.b
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = gregarious }
+			modifier = { add = 20 has_trait = arrogant }
+			modifier = { add = 10 has_trait = brave }
+		}
+		add_stress = medium_stress_impact_gain
+	}
+}
+
+# TOO STRONG. A creature at a tournament, as a guest.
+spn_hook.0030 = {
+	type = activity_event
+	title = spn_hook.0030.t
+	desc = spn_hook.0030.desc
+	theme = martial
+	override_background = { reference = ep2_tournament }
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_strong years = 10 }
+	}
+
+	option = {
+		name = spn_hook.0030.a
+		ai_chance = {
+			base = 40
+			modifier = { add = 10 prowess >= 12 }
+			modifier = { add = 10 martial >= 12 }
+			modifier = { add = 30 has_trait = arrogant }
+			modifier = { add = 20 has_trait = brave }
+			modifier = { add = 10 has_trait = wrathful }
+			modifier = { add = -20 has_trait = humble }
+			modifier = { add = -20 has_trait = paranoid }
+		}
+		add_prestige = medium_prestige_gain
+		if = {
+			limit = { exists = scope:spn_hook_witness }
+			custom_tooltip = spn_hook.0030.a.tt
+			hidden_effect = {
+				random = {
+					chance = 25
+					spn_hook_reveal_kind_secret_effect = { CHARACTER = scope:spn_hook_witness }
+				}
+			}
+		}
+	}
+	# A creature who is also a mage wins narrowly, as a man might: less glory than showing his strength, and nobody
+	# wonders about him afterwards. Rare for the AI (base 15).
+	option = {
+		name = spn_hook.0030.c
+		# Round 5: both icons, so the option says why it is there (the creature and the mage). An icon shows only for a trait held.
+		trait = supernatural_vampire
+		trait = supernatural_werewolf
+		trait = supernatural_hybrid
+		trait = archmage
+		trait = warlock
+		trait = true_witch
+		trigger = {
+			spn_finished_practitioner_trigger = yes
+			is_false_mage = no
+			OR = {
+				can_spend_standard_ps_trigger = yes
+				spn_hook_witch_pays_herself_trigger = yes
+			}
+		}
+		spn_hook_mage_price_effect = yes
+		add_prestige = minor_prestige_gain
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		ai_chance = {
+			base = 15
+			modifier = { add = 10 learning >= 10 }
+			modifier = { add = 10 learning >= 15 }
+			modifier = { add = 10 learning >= 20 }
+			modifier = { add = 20 has_trait = paranoid }
+		}
+	}
+	option = {
+		name = spn_hook.0030.b
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = humble }
+			modifier = { add = 20 has_trait = craven }
+			modifier = { add = 20 has_trait = paranoid }
+		}
+		add_prestige = minor_prestige_loss
+	}
+}
+
+# THE BODY. A hunter at a wake, and the dead was killed by a creature whose secret he does not know.
+spn_hook.0040 = {
+	type = activity_event
+	title = spn_hook.0040.t
+	desc = spn_hook.0040.desc
+	theme = funeral_activity
+	left_portrait = {
+		character = root
+		animation = paranoia
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:deceased
+		exists = scope:spn_hook_killer
+		scope:spn_hook_killer = { is_alive = yes }
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_body years = 10 }
+	}
+
+	option = {
+		name = spn_hook.0040.a
+		ai_chance = {
+			base = 50
+			modifier = { add = 20 has_trait = diligent }
+			modifier = { add = 20 has_trait = vengeful }
+			modifier = { add = 10 has_trait = zealous }
+		}
+		scope:spn_hook_killer = { spn_hook_reveal_kind_secret_effect = { CHARACTER = root } }
+		add_trait_xp = { trait = supernatural_hunter track = monster_hunting value = 5 }
+	}
+	option = {
+		name = spn_hook.0040.b
+		ai_chance = {
+			base = 30
+			modifier = { add = 30 has_trait = compassionate }
+			modifier = { add = 10 has_trait = content }
+		}
+	}
+}
+
+# A WORD BETWEEN BOUTS. A vampire or hybrid at a tournament, and a contestant still in (spn_hook_tournament_creature_effect).
+spn_hook.0035 = {
+	type = activity_event
+	title = spn_hook.0035.t
+	desc = spn_hook.0035.desc
+	theme = intrigue
+	override_background = { reference = ep2_tournament }
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:spn_hook_contestant
+		animation = personality_bold
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:spn_hook_contestant
+		scope:spn_hook_contestant = {
+			is_alive = yes
+			exists = var:contest_aptitude
+			spn_is_valid_supernatural_target = yes
+			has_immunity_for_magic_domination = no
+			NOT = { has_character_flag = spn_compel_recent }
+			NOT = { has_character_modifier = spn_compel_wary_modifier }
+		}
+		spn_compel_can_pay_trigger = yes
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_compel years = 10 }
+	}
+
+	# Compel: the mod's price, vanilla's knock-out, the mod's aftermath (as the AI's compulsion, spn_compel_ai_aftermath_effect).
+	option = {
+		name = spn_hook.0035.a
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = ambitious }
+			modifier = { add = 20 has_trait = arrogant }
+			modifier = { add = 20 has_trait = deceitful }
+			modifier = { add = -30 has_trait = honest }
+			modifier = { add = -30 has_trait = just }
+		}
+		spn_compel_pay_effect = yes
+		# The event waits for the player: by then the contest may have moved on without this contestant.
+		if = {
+			limit = { scope:spn_hook_contestant = { exists = var:contest_aptitude } }
+			tournament_contest_knocked_out_effect = { CHARACTER = scope:spn_hook_contestant }
+			# Round 5: marks that he really was taken out of a contest; Not Yourself then says so (its contest text)
+			hidden_effect = { scope:spn_hook_contestant = { add_character_flag = { flag = spn_compel_contest days = 30 } } }
+		}
+		custom_tooltip = spn_hook.0035.a.tt
+		hidden_effect = {
+			save_scope_as = spn_compel_master
+			scope:spn_hook_contestant = {
+				add_character_flag = { flag = spn_compel_recent days = 60 }
+				# Round 5 (Thomas: "They definitely should have an event pop up. That way you know why you withdrew"): a
+				# player gets Not Yourself at once, with its contest title and text and its three answers. One contest
+				# only (vanilla's knock-out), and once: the flag above and then Wary (three years) keep it from repeating.
+				if = {
+					limit = { is_ai = no }
+					trigger_event = spn_compel.0001
+				}
+				else = {
+					trigger_event = { id = spn_compel.0001 days = { 5 12 } }
+				}
+			}
+		}
+	}
+	option = {
+		name = spn_hook.0035.b
+		ai_chance = {
+			base = 40
+			modifier = { add = 30 has_trait = just }
+			modifier = { add = 20 has_trait = honest }
+			modifier = { add = 20 has_trait = compassionate }
+		}
+	}
+}
+
+# THE WOLF AMONG THE HOUNDS. A werewolf or hybrid on vanilla's Hunt (hunt_random_pulse, players only by vanilla's own
+# rule). One rest with the werewolf moment The Hounds (spn_wm_cd_hounds): the same dogs.
+spn_hook.0050 = {
+	type = activity_event
+	title = spn_hook.0050.t
+	desc = spn_hook.0050.desc
+	theme = hunt_activity
+	left_portrait = {
+		character = root
+		animation = personality_bold
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_wm_cd_hounds years = 15 }
+	}
+
+	# The bold run it down themselves: the best of the hunt, and a guest may see them come back.
+	option = {
+		name = spn_hook.0050.a
+		trait = brave
+		trait = wrathful
+		trait = arrogant
+		trigger = {
+			OR = {
+				has_trait = brave
+				has_trait = wrathful
+				has_trait = arrogant
+			}
+		}
+		hunt_activity_success_change_effect = { CHANGE = increase_major }
+		add_prestige = minor_prestige_gain
+		add_stress = minor_stress_impact_loss
+		if = {
+			limit = { has_trait = supernatural_hybrid }
+			spn_moment_xp_effect = { XP = 3 }
+		}
+		else = {
+			spn_wolf_moment_xp_effect = { XP = 3 }
+		}
+		if = {
+			limit = { exists = scope:spn_hook_witness }
+			custom_tooltip = spn_hook.0050.a.tt
+			hidden_effect = {
+				random = {
+					chance = 25
+					spn_hook_reveal_kind_secret_effect = { CHARACTER = scope:spn_hook_witness }
+				}
+			}
+		}
+		ai_chance = {
+			base = 40
+			modifier = { add = 30 has_trait = wrathful }
+			modifier = { add = 20 has_trait = arrogant }
+			modifier = { add = -30 has_trait = paranoid }
+			modifier = { add = 10 prowess >= 12 }
+			modifier = { add = 10 martial >= 12 }
+		}
+	}
+	# A wolf who is also a mage reads the wood as a mage reads a man (Witchcraft's Aura Reading), and never leaves the party.
+	option = {
+		name = spn_hook.0050.d
+		# Round 5: both icons, so the option says why it is there (the creature and the mage). An icon shows only for a trait held.
+		trait = supernatural_werewolf
+		trait = supernatural_hybrid
+		trait = archmage
+		trait = warlock
+		trait = true_witch
+		trigger = {
+			spn_finished_practitioner_trigger = yes
+			is_false_mage = no
+			OR = {
+				can_spend_standard_ps_trigger = yes
+				spn_hook_witch_pays_herself_trigger = yes
+			}
+		}
+		spn_hook_mage_price_effect = yes
+		hunt_activity_success_change_effect = { CHANGE = increase_major }
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		ai_chance = {
+			base = 30
+			modifier = { add = 10 learning >= 10 }
+			modifier = { add = 10 learning >= 15 }
+			modifier = { add = 10 learning >= 20 }
+			modifier = { add = 10 has_trait = patient }
+		}
+	}
+	option = {
+		name = spn_hook.0050.b
+		hunt_activity_success_change_effect = { CHANGE = increase_medium }
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = diligent }
+			modifier = { add = 20 has_trait = patient }
+			modifier = { add = 20 has_trait = paranoid }
+		}
+	}
+	option = {
+		name = spn_hook.0050.c
+		add_stress = minor_stress_impact_gain
+		ai_chance = {
+			base = 20
+			modifier = { add = 30 has_trait = craven }
+			modifier = { add = 20 has_trait = calm }
+			modifier = { add = 10 has_trait = content }
+		}
+	}
+}
+
+# TWO HUNGERS. A hybrid at a feast or a wedding, where a vampire would have Thirst at the Table (spn_hook_thirst_effect
+# sends a hybrid here). One rest with the yearly moment The Feast (spn_mo_cd_feast), as Thirst at the Table.
+spn_hook.0060 = {
+	type = activity_event
+	title = spn_hook.0060.t
+	desc = spn_hook.0060.desc
+	theme = feast_activity
+	left_portrait = {
+		character = root
+		animation = scheme
+	}
+	right_portrait = {
+		character = scope:spn_hook_victim
+		animation = happiness
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		has_trait = supernatural_hybrid
+		exists = scope:spn_hook_victim
+		scope:spn_hook_victim = { is_alive = yes }
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_mo_cd_feast years = 15 }
+		set_variable = { name = spn_last_moment value = flag:feast }
+	}
+
+	# Only a hybrid has this one: the wolf in him leaves the marks, so whoever talks talks about a wolf (KIND = werewolf).
+	option = {
+		name = spn_hook.0060.a
+		trait = supernatural_hybrid
+		custom_tooltip = spn_hook.0060.a.tt
+		spn_moment_xp_effect = { XP = 5 }
+		vf_mark_fed_on_kind_effect = { VICTIM = scope:spn_hook_victim KIND = werewolf }
+		add_stress = minor_stress_impact_loss
+		ai_chance = {
+			base = 30
+			modifier = { add = 30 has_trait = deceitful }
+			modifier = { add = 20 has_trait = schemer }
+			modifier = { add = 10 has_trait = sadistic }
+			modifier = { add = 10 prowess >= 12 }
+			modifier = { add = 10 martial >= 12 }
+			modifier = { add = -20 has_trait = honest }
+		}
+	}
+	# The vampire's way, as Thirst at the Table.
+	option = {
+		name = spn_hook.0060.b
+		spn_moment_xp_effect = { XP = 5 }
+		vf_mark_fed_on_effect = { VICTIM = scope:spn_hook_victim }
+		add_stress = minor_stress_impact_loss
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = gluttonous }
+			modifier = { add = 10 has_trait = impatient }
+		}
+	}
+	# A hybrid who is also a mage: neither hunger leaves a mark.
+	option = {
+		name = spn_hook.0060.d
+		# Round 5: both icons, so the option says why it is there (the creature and the mage). An icon shows only for a trait held.
+		trait = supernatural_hybrid
+		trait = archmage
+		trait = warlock
+		trait = true_witch
+		trigger = {
+			spn_finished_practitioner_trigger = yes
+			is_false_mage = no
+			OR = {
+				can_spend_standard_ps_trigger = yes
+				spn_hook_witch_pays_herself_trigger = yes
+			}
+		}
+		spn_hook_mage_price_effect = yes
+		spn_moment_xp_effect = { XP = 5 }
+		vf_mark_fed_unseen_effect = { VICTIM = scope:spn_hook_victim }
+		add_stress = minor_stress_impact_loss
+		ai_chance = {
+			base = 30
+			modifier = { add = 10 learning >= 10 }
+			modifier = { add = 10 learning >= 15 }
+			modifier = { add = 10 learning >= 20 }
+			modifier = { add = 20 has_trait = paranoid }
+		}
+	}
+	option = {
+		name = spn_hook.0060.c
+		add_stress = minor_stress_impact_gain
+		ai_chance = {
+			base = 20
+			modifier = { add = 30 has_trait = temperate }
+			modifier = { add = 20 has_trait = calm }
+			modifier = { add = 20 has_trait = compassionate }
+		}
+	}
+}
+
+# A SMALL WONDER. A mage of any path at a feast or a wedding (spn_hook_wonder_effect), and a guest who asks.
+spn_hook.0070 = {
+	type = activity_event
+	title = spn_hook.0070.t
+	desc = spn_hook.0070.desc
+	theme = feast_activity
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	right_portrait = {
+		character = scope:spn_hook_asker
+		animation = happiness
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:spn_hook_asker
+		scope:spn_hook_asker = { is_alive = yes }
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_wonder years = 10 }
+	}
+
+	option = {
+		name = spn_hook.0070.a
+		add_prestige = medium_prestige_gain
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		add_piety = minor_piety_loss
+		ai_chance = {
+			base = 30
+			modifier = { add = 30 has_trait = arrogant }
+			modifier = { add = 20 has_trait = gregarious }
+			modifier = { add = -20 has_trait = humble }
+			modifier = { add = -20 has_trait = zealous }
+			modifier = { add = 10 learning >= 15 }
+		}
+	}
+	# A mage who is also a vampire, werewolf or hybrid: fear instead of wonder, and the asker may guess why.
+	option = {
+		name = spn_hook.0070.d
+		# Round 5: both icons, so the option says why it is there (the creature and the mage). An icon shows only for a trait held.
+		trait = supernatural_vampire
+		trait = supernatural_werewolf
+		trait = supernatural_hybrid
+		trait = archmage
+		trait = warlock
+		trait = true_witch
+		trigger = {
+			OR = {
+				has_trait = supernatural_vampire
+				has_trait = supernatural_werewolf
+				has_trait = supernatural_hybrid
+			}
+		}
+		add_dread = medium_dread_gain
+		add_prestige = minor_prestige_gain
+		if = {
+			limit = { spn_hunt_is_known_creature_trigger = no }
+			custom_tooltip = spn_hook.0070.d.tt
+		}
+		hidden_effect = {
+			random = {
+				chance = 25
+				spn_hook_reveal_kind_secret_effect = { CHARACTER = scope:spn_hook_asker }
+			}
+		}
+		ai_chance = {
+			base = 25
+			modifier = { add = 20 has_trait = wrathful }
+			modifier = { add = 20 has_trait = arrogant }
+			modifier = { add = 20 has_trait = sadistic }
+			modifier = { add = 10 prowess >= 12 }
+			modifier = { add = 10 martial >= 12 }
+			modifier = { add = -20 has_trait = humble }
+			modifier = { add = -20 has_trait = paranoid }
+		}
+	}
+	option = {
+		name = spn_hook.0070.b
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = humble }
+			modifier = { add = 20 has_trait = shy }
+			modifier = { add = 20 has_trait = paranoid }
+		}
+	}
+	# The charming keep it for one: a friend made, and no whispers in the hall.
+	option = {
+		name = spn_hook.0070.c
+		trait = seducer
+		trait = gregarious
+		trigger = {
+			OR = {
+				has_trait = seducer
+				has_trait = gregarious
+			}
+		}
+		scope:spn_hook_asker = {
+			add_opinion = {
+				target = root
+				modifier = pleased_opinion
+				opinion = 20
+			}
+		}
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = seducer }
+			modifier = { add = 10 has_trait = lustful }
+		}
+	}
+}
+
+# THE DEAD HAVE WORDS. A necromancer or a true practitioner at a wake (spn_hook_dead_words_effect).
+spn_hook.0080 = {
+	type = activity_event
+	title = spn_hook.0080.t
+	desc = spn_hook.0080.desc
+	theme = funeral_activity
+	left_portrait = {
+		character = root
+		animation = thinking
+	}
+	trigger = {
+		is_alive = yes
+		spn_hook_in_activity_trigger = yes
+		exists = scope:deceased
+	}
+	immediate = {
+		spn_hook_fired_effect = yes
+		add_character_flag = { flag = spn_hook_cd_dead_words years = 10 }
+	}
+
+	# Who did this: his secret of this murder if he has one, otherwise the secret of what he is.
+	option = {
+		name = spn_hook.0080.a
+		trigger = {
+			exists = scope:spn_hook_killer
+			scope:spn_hook_killer = {
+				is_alive = yes
+				spn_hook_killer_has_words_trigger = yes
+			}
+		}
+		scope:spn_hook_killer = {
+			if = {
+				limit = {
+					any_secret = { spn_hook_this_murder_secret_trigger = yes }
+				}
+				random_secret = {
+					limit = { spn_hook_this_murder_secret_trigger = yes }
+					spn_hook_reveal_secret_to_effect = { CHARACTER = root }
+				}
+			}
+			else = {
+				spn_hook_reveal_kind_secret_effect = { CHARACTER = root }
+			}
+		}
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		add_stress = minor_stress_impact_gain
+		ai_chance = {
+			base = 40
+			modifier = { add = 20 has_trait = vengeful }
+			modifier = { add = 20 has_trait = diligent }
+			modifier = { add = 10 has_trait = just }
+		}
+	}
+	# What the dead knew about the family who came to mourn them.
+	option = {
+		name = spn_hook.0080.b
+		trigger = { spn_hook_grave_secret_trigger = yes }
+		scope:activity = {
+			random_attending_character = {
+				limit = { spn_hook_grieving_kin_trigger = yes }
+				random_secret = {
+					limit = { NOT = { is_known_by = root } }
+					spn_hook_reveal_secret_to_effect = { CHARACTER = root }
+				}
+			}
+		}
+		add_magic_lifestyle_xp = minor_lifestyle_xp
+		add_stress = minor_stress_impact_gain
+		ai_chance = {
+			base = 30
+			modifier = { add = 30 has_trait = schemer }
+			modifier = { add = 20 has_trait = deceitful }
+			modifier = { add = -20 has_trait = honest }
+		}
+	}
+	option = {
+		name = spn_hook.0080.c
+		add_piety = minor_piety_gain
+		ai_chance = {
+			base = 30
+			modifier = { add = 30 has_trait = compassionate }
+			modifier = { add = 20 has_trait = zealous }
+			modifier = { add = 10 has_trait = content }
+		}
+	}
+}
+

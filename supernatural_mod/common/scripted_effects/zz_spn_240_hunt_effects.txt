@@ -30,7 +30,15 @@ spn_hunt_send_beat_effect = {
 # ---- Overmatched (spn_hunt.0210 / .2000). Root = the hunter. ----
 # Fall back.
 spn_hunt_overmatched_fall_back_effect = {
-	increase_wounds_no_death_effect = { REASON = fight }
+	# 2.44: a hunter already wounded in the duel he has just lost is not wounded a second time for leaving it
+	# (var:spn_duel_h_hurt, zz_spn_244_duel_effects.txt). After the roll, as before: one wound.
+	if = {
+		limit = { NOT = { scope:spn_hunt_activity ?= { has_variable = spn_duel_h_hurt } } }
+		increase_wounds_no_death_effect = { REASON = fight }
+	}
+	else = {
+		hidden_effect = { scope:spn_hunt_activity = { remove_variable = spn_duel_h_hurt } } # spent: it belongs to that duel only
+	}
 	add_character_modifier = { modifier = spn_hunter_recovering_modifier years = 1 }
 	add_trait_xp = { trait = supernatural_hunter track = monster_hunting value = { 5 10 } }
 }
@@ -39,8 +47,12 @@ spn_hunt_overmatched_press_on_effect = {
 	scope:spn_hunt_activity = {
 		set_variable = { name = spn_hunt_final_stand value = yes }
 		change_variable = { name = spn_hunt_fight_bonus subtract = 20 }
+		if = { # 2.44: the duel's mark is for Fall back only; he did not take it
+			limit = { has_variable = spn_duel_h_hurt }
+			remove_variable = spn_duel_h_hurt
+		}
 	}
-	spn_hunt_fight_effect = { DEFENDER = scope:spn_defender }
+	spn_hunt_fight_roll_effect = { DEFENDER = scope:spn_defender } # 2.44: the roll by name; the last stand is never a duel
 }
 
 # ---- This Is Not the Man (spn_hunt.0221 / .2003). Root = the hunter. ----

@@ -1,0 +1,400 @@
+﻿# Supernatural 2.44 -- on_actions. Each attaches to an existing pulse through its on_actions list (lists merge across
+# files; effect and trigger blocks do not), and each child carries its own trigger.
+
+# ---- Hunts: rumours for AI hunters, and the census by region. Children of the creature pulse (the 2.40 gate), like
+# the 2.43 hunter funnel. A player hunter has the decision instead (spn_hunter_rumours_decision).
+spn_yearly_creature_pulse = {
+	on_actions = {
+		spn_244_hunter_rumours
+		spn_244_region_count
+		spn_244_known_ruler
+	}
+}
+# A known creature on the throne (spn_244_known_ruler_effect). Inside the creature gate: one who is cured no longer
+# passes it, and last year's modifier simply runs out within the year.
+spn_244_known_ruler = {
+	trigger = {
+		is_ruler = yes
+		is_landed = yes
+		highest_held_title_tier >= tier_county # a baron has no legitimacy and no peasants of his own
+		spn_hunt_is_known_creature_trigger = yes
+	}
+	effect = { spn_244_known_ruler_effect = yes }
+}
+spn_244_hunter_rumours = {
+	trigger = {
+		is_ai = yes
+		is_adult = yes
+		is_imprisoned = no
+		has_trait = supernatural_hunter
+		NOT = { has_character_flag = spn_rumour_recent }
+		# A hunter with a warm trail in reach has better to do: the Hunt's own +50 (2.43 stage 7).
+		NOT = { spn_hunt_ai_trail_in_reach_trigger = yes }
+		spn_rumour_any_in_reach_trigger = yes
+	}
+	effect = {
+		random = {
+			chance = 50
+			add_character_flag = { flag = spn_rumour_recent years = 1 }
+			spn_rumour_look_effect = yes
+		}
+	}
+}
+spn_244_region_count = {
+	trigger = {
+		exists = location
+		OR = {
+			has_trait = supernatural_vampire
+			has_trait = supernatural_werewolf
+			has_trait = supernatural_hybrid
+			has_trait = supernatural_hunter
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				NOR = {
+					has_trait = supernatural_vampire
+					has_trait = supernatural_werewolf
+					has_trait = supernatural_hybrid
+				}
+			}
+			spn_census_region_bump_effect = { PROVINCE = location PREFIX = spn_tc_ry_h }
+		}
+		else = {
+			spn_census_region_bump_effect = { PROVINCE = location PREFIX = spn_tc_ry_c }
+		}
+	}
+}
+
+# ---- Hooks into vanilla (WORK-ORDER-2.44 section 5). Each event rests for years once seen, and none comes within two
+# months of another flavour event. 2.44 second round (Thomas, 9 Dec: "Should we have them firing for the NPC AI
+# people?"): the AI too, at half a player's odds (spn_hook_roll_effect), choosing by its traits; the petition at court
+# stays a player's. The census counts what fires (spn_tc_hooks, spn_tc_hooks_ai).
+# Feasts: feast.txt's weekly pulse sends a guest to feast_default_event_selection, and the host to one of three
+# selections through feast_new_event_selection_tombola. The two default selections between them reach every participant,
+# once per pick (the host's third, feast_main_event_selection, is left alone). Rulers only, by vanilla's own gate.
+feast_default_event_selection = {
+	on_actions = { spn_hook_feast }
+}
+feast_default_host_event_selection = {
+	on_actions = { spn_hook_feast }
+}
+spn_hook_feast = {
+	trigger = {
+		spn_hook_ready_trigger = yes
+		OR = {
+			has_trait = supernatural_vampire
+			has_trait = supernatural_hybrid
+			has_trait = supernatural_hunter
+			spn_finished_practitioner_trigger = yes
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				OR = {
+					has_trait = supernatural_vampire
+					has_trait = supernatural_hybrid
+				}
+				# One rest with the yearly moment "The Feast" (spn_moment.0007, spn_mo_cd_feast): the same table, met for real.
+				NOT = { has_character_flag = spn_mo_cd_feast }
+			}
+			spn_hook_roll_effect = { PLAYER = 15 AI = 7 EFFECT = spn_hook_thirst_effect }
+		}
+		else_if = {
+			limit = {
+				has_trait = supernatural_hunter
+				NOT = { has_character_flag = spn_hook_cd_across }
+				spn_hook_across_target_trigger = yes
+			}
+			spn_hook_roll_effect = { PLAYER = 15 AI = 7 EFFECT = spn_hook_across_effect }
+		}
+		else_if = {
+			limit = {
+				spn_finished_practitioner_trigger = yes
+				NOT = { has_character_flag = spn_hook_cd_wonder }
+			}
+			spn_hook_roll_effect = { PLAYER = 10 AI = 5 EFFECT = spn_hook_wonder_effect }
+		}
+	}
+}
+# Weddings (Tours & Tournaments): every ruler attending, weekly through the banquet.
+wedding_banquet_ongoing_event_pulse = {
+	on_actions = { spn_hook_wedding }
+}
+spn_hook_wedding = {
+	trigger = {
+		spn_hook_ready_trigger = yes
+		OR = {
+			has_trait = supernatural_vampire
+			has_trait = supernatural_werewolf
+			has_trait = supernatural_hybrid
+			has_trait = supernatural_hunter
+			spn_finished_practitioner_trigger = yes
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				OR = {
+					has_trait = supernatural_werewolf
+					has_trait = supernatural_hybrid
+				}
+				NOT = { has_character_flag = spn_hook_cd_wolf }
+			}
+			spn_hook_roll_effect = { PLAYER = 10 AI = 5 EFFECT = spn_hook_wolf_wedding_effect }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					has_trait = supernatural_vampire
+					has_trait = supernatural_hybrid # a hybrid whose wolf has rested: Two Hungers
+				}
+				NOT = { has_character_flag = spn_mo_cd_feast } # one rest with "The Feast" (spn_moment.0007)
+			}
+			spn_hook_roll_effect = { PLAYER = 10 AI = 5 EFFECT = spn_hook_thirst_effect }
+		}
+		else_if = {
+			limit = {
+				has_trait = supernatural_hunter
+				NOT = { has_character_flag = spn_hook_cd_across }
+				spn_hook_across_target_trigger = yes
+			}
+			spn_hook_roll_effect = { PLAYER = 10 AI = 5 EFFECT = spn_hook_across_effect }
+		}
+		else_if = {
+			limit = {
+				spn_finished_practitioner_trigger = yes
+				NOT = { has_character_flag = spn_hook_cd_wonder }
+			}
+			spn_hook_roll_effect = { PLAYER = 10 AI = 5 EFFECT = spn_hook_wonder_effect }
+		}
+	}
+}
+# Tournaments (Tours & Tournaments): a guest who is not competing.
+tournament_passive_state_guest_pulse = {
+	on_actions = { spn_hook_tournament }
+}
+spn_hook_tournament = {
+	trigger = {
+		spn_hook_ready_trigger = yes
+		OR = {
+			has_trait = supernatural_vampire
+			has_trait = supernatural_werewolf
+			has_trait = supernatural_hybrid
+			has_trait = supernatural_hunter
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				OR = {
+					has_trait = supernatural_vampire
+					has_trait = supernatural_werewolf
+					has_trait = supernatural_hybrid
+				}
+				OR = {
+					NOT = { has_character_flag = spn_hook_cd_strong }
+					AND = {
+						OR = {
+							has_trait = supernatural_vampire
+							has_trait = supernatural_hybrid
+						}
+						NOT = { has_character_flag = spn_hook_cd_compel }
+					}
+				}
+			}
+			spn_hook_roll_effect = { PLAYER = 5 AI = 2 EFFECT = spn_hook_tournament_creature_effect }
+		}
+		else_if = {
+			limit = {
+				has_trait = supernatural_hunter
+				NOT = { has_character_flag = spn_hook_cd_across }
+				spn_hook_across_target_trigger = yes
+			}
+			spn_hook_roll_effect = { PLAYER = 5 AI = 2 EFFECT = spn_hook_across_effect }
+		}
+	}
+}
+# Funerals (Legends of the Dead): everyone at the wake, weekly.
+funeral_wake_pulse = {
+	on_actions = { spn_hook_funeral }
+}
+spn_hook_funeral = {
+	trigger = {
+		spn_hook_ready_trigger = yes
+		exists = scope:deceased
+		OR = {
+			has_trait = supernatural_hunter
+			has_trait = necromancer
+			AND = {
+				spn_finished_practitioner_trigger = yes
+				is_false_mage = no
+			}
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				has_trait = supernatural_hunter
+				NOT = { has_character_flag = spn_hook_cd_body }
+				# Something to find (a creature killed this one), or a hunter who is also a Mage falls through to the mage's.
+				scope:deceased.killer ?= {
+					is_alive = yes
+					NOT = { this = root }
+					spn_hook_kind_secret_unknown_trigger = { CHARACTER = root }
+				}
+			}
+			spn_hook_roll_effect = { PLAYER = 25 AI = 12 EFFECT = spn_hook_body_effect }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					has_trait = necromancer
+					AND = {
+						spn_finished_practitioner_trigger = yes
+						is_false_mage = no
+					}
+				}
+				NOT = { has_character_flag = spn_hook_cd_dead_words }
+			}
+			spn_hook_roll_effect = { PLAYER = 25 AI = 12 EFFECT = spn_hook_dead_words_effect }
+		}
+	}
+}
+# Vanilla's Hunt (hunt_on_actions.txt), days 7 and 14 of it. hunt.txt sends this pulse only to attendees who are not
+# AI, so this one has no AI side. The wolf's second event (Thomas, 9 Dec: a werewolf event on vanilla hunts).
+hunt_random_pulse = {
+	on_actions = { spn_hook_hunt }
+}
+spn_hook_hunt = {
+	trigger = {
+		spn_is_wolf_trigger = yes
+		spn_hook_ready_trigger = yes
+		# Hounds and huntsmen, so not a falconry hunt (vanilla's own test, hunt.txt).
+		scope:activity ?= { NOT = { has_activity_option = { category = special_type option = hunt_type_falconry } } }
+		# One rest with the werewolf moment The Hounds (spn_moment.0026): the same dogs.
+		NOT = { has_character_flag = spn_wm_cd_hounds }
+		# A Scent You Know (spn_hide.0304, zz_spn_hide_on_actions.txt) has this pulse while a hide is lost and he has not
+		# caught its scent yet.
+		OR = {
+			has_character_flag = spn_hide_scent_seen
+			NOR = {
+				exists = global_var:spn_hide_silverback_lost
+				exists = global_var:spn_hide_timber_lost
+				exists = global_var:spn_hide_tundra_lost
+				exists = global_var:spn_hide_graybeard_lost
+				exists = global_var:spn_hide_midnight_lost
+				exists = global_var:spn_hide_alpha_lost
+			}
+		}
+	}
+	effect = {
+		spn_hook_roll_effect = { PLAYER = 25 AI = 12 EFFECT = spn_hook_hounds_effect }
+	}
+}
+# Holding court (Royal Court): fired as each petitioner is picked. At most one petition about a trail a year, arriving the day after.
+hold_court_event_selection = {
+	on_actions = { spn_hook_court_petition }
+}
+spn_hook_court_petition = {
+	trigger = {
+		is_ai = no
+		is_ruler = yes
+		NOT = { has_character_flag = spn_hook_cd_petition }
+		any_realm_county = { spn_hunt_petition_county_trigger = yes }
+	}
+	effect = {
+		random = { chance = 25 spn_hook_petition_effect = yes }
+	}
+}
+
+# ---- The whisper list, for a save from before 2.44 (spn_whisper_list_seed_effect; once, guarded inside).
+# on_game_start_after_lobby fires when a game leaves the lobby, not when a single-player save is loaded (2.40 boot 3,
+# zz_spn_240_household_on_actions.txt), so a player's quarterly pulse runs it too, as the household repair does.
+on_game_start_after_lobby = {
+	on_actions = { spn_244_whisper_list_seed }
+}
+quarterly_playable_pulse = {
+	on_actions = { spn_244_whisper_list_seed_player }
+}
+spn_244_whisper_list_seed_player = {
+	trigger = {
+		is_ai = no
+		NOT = { exists = global_var:spn_whisper_list_seeded }
+	}
+	effect = { spn_whisper_list_seed_effect = yes }
+}
+spn_244_whisper_list_seed = {
+	effect = { spn_whisper_list_seed_effect = yes }
+}
+
+# ---- Tempted by the Gift (decision 9; Thomas, 9 Dec). Lovers and soulmates, either side may be the one this is
+# fired for (the sire bond's on_actions read scope:target the same way, zz_spn_240_sire_on_actions.txt).
+on_set_relation_lover = {
+	on_actions = { spn_244_tempted_by_the_gift }
+}
+on_set_relation_soulmate = {
+	on_actions = { spn_244_tempted_by_the_gift }
+}
+spn_244_tempted_by_the_gift = {
+	trigger = { exists = scope:target }
+	effect = {
+		if = {
+			limit = { spn_gift_tempts_trigger = { MORTAL = root WOLF = scope:target } }
+			save_scope_as = spn_gift_mortal
+			scope:target = { save_scope_as = spn_gift_wolf }
+		}
+		else_if = {
+			limit = { spn_gift_tempts_trigger = { MORTAL = scope:target WOLF = root } }
+			save_scope_as = spn_gift_wolf
+			scope:target = { save_scope_as = spn_gift_mortal }
+		}
+		if = {
+			limit = { exists = scope:spn_gift_mortal }
+			scope:spn_gift_mortal = {
+				add_character_modifier = { modifier = spn_event_bonus_to_gift_accept years = 5 }
+			}
+			scope:spn_gift_wolf = {
+				if = {
+					limit = { is_ai = no }
+					send_interface_toast = {
+						type = event_toast_effect_good
+						title = spn_gift_tempted_toast
+						desc = spn_gift_tempted_toast_desc
+						left_icon = scope:spn_gift_mortal
+					}
+				}
+			}
+		}
+	}
+}
+
+# ---- THE QUIET START (round 4): Witchcraft's artifact placement (magic_ev.99) ran every year from the first, so within
+# about nine years the nine legendary artifacts and those who come with them (Merlin with the ring, the Yaga's family)
+# were all in the world. Now nothing before the fifth year, and then three years in ten: the same legends, arriving over
+# a generation. With the Magic Artifacts rule set to give players one (user_magic_arts) it runs as before, so that
+# rule still does what it says at the start of the game.
+yearly_global_pulse = {
+	on_actions = { spn_244_artifact_pace spn_244_artifact_rule }
+}
+spn_244_artifact_pace = {
+	trigger = {
+		NOT = { has_game_rule = user_magic_arts }
+		years_from_game_start >= 5
+	}
+	effect = {
+		random = {
+			chance = 30
+			trigger_event = {
+				id = magic_ev.99
+				days = 1
+			}
+		}
+	}
+}
+spn_244_artifact_rule = {
+	trigger = { has_game_rule = user_magic_arts }
+	events = { magic_ev.99 }
+}

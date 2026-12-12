@@ -12,6 +12,8 @@ import re, sys, os
 
 EDITS = []
 def E(path, old, new): EDITS.append((path, old, new))
+# 2.44: an entry kept for the record and no longer applied (its target text was removed by a later entry)
+def _RETIRED_244(path, old, new): pass
 
 # ---- common/decisions/magic_dec.txt ---------------------------------------------------------------
 # 2.39 (WORK-ORDER-2.39 B14, entry 1): re-anchored on Witchcraft 2.18's own text; the old anchor held the mod's text
@@ -134,8 +136,10 @@ E("common/traits/00_traits_magic.txt",
 # 2.38e (Supernatural): one capstone. Each magic capstone perk also refuses a character who already walks another path;
 # one who already holds two keeps both. These ride on the 2.34 entries below; apply_capstone_bridge lifts an older tree.
 def _cap(cond, who):
+    # 2.44: under the Magic Paths rule's default (all three) the guard is open (spn_magic_paths_open_trigger)
     return ("\t\t# 2.38e (Supernatural): one capstone. " + who + " cannot take this one; a character who already holds two keeps both\n"
-            "\t\tcustom_description = {\n\t\t\ttext = spn_capstone_another_path\n\t\t\t" + cond + "\n\t\t}\n")
+            "\t\t# 2.44: only under the Magic Paths rule's \"one path\" setting (spn_magic_paths_open_trigger)\n"
+            "\t\tcustom_description = {\n\t\t\ttext = spn_capstone_another_path\n\t\t\tOR = {\n\t\t\t\tspn_magic_paths_open_trigger = yes\n\t\t\t\t" + cond + "\n\t\t\t}\n\t\t}\n")
 CAP38E = {
     "archmage": _cap("NOR = { has_trait = warlock has_trait = true_witch }", "A Warlock or a True Witch"),
     "warlock": _cap("NOR = { is_true_mage = yes has_trait = true_witch }", "A Mage or a True Witch"),
@@ -213,8 +217,8 @@ E("common/lifestyle_perks/00_magic_3_witch_tree_perks.txt",
 	can_be_picked = {
 """ + GUARD + CAP38E["true_witch"] + """	}
 	effect = {
-		custom_tooltip = true_witch_perk_tt
-""")
+		if = { limit = { spn_magic_paths_open_trigger = no } custom_tooltip = true_witch_perk_tt } # 2.44: the Magic Paths rule; the warning is true only when one path is the rule
+""")  # 2.44 F3: new text only; old still anchors on Witchcraft's own line
 
 # ---- events -----------------------------------------------------------------------------------------
 E("events/ev3.txt",
@@ -1241,7 +1245,8 @@ E('gui/window_high_council.gui',
 """	visible = "[Or( And( GetGlobalVariable( 'mc_has_been_formed' ).IsSet, Or( And( Not( GetGlobalVariable( 'spn_order_council_ours' ).IsSet ), Or(GetPlayer.HasTrait( GetTrait( 'archmage' ) ), GetPlayer.HasTrait( GetTrait( 'true_witch' ) ) ) ), GetPlayer.MakeScope.Var( 'spn_order_member' ).IsSet ) ), GetGlobalVariable( 'mc_revealed' ).IsSet )]\"""")
 
 # 31 -- 2.38b: the temple helps a member's Magical Research (DESIGN-2.38b §7b): one breakthrough fewer, once.
-E('common/scripted_effects/00_magical_research_effects.txt',
+# 2.44 C2: RETIRED. Nothing has set spn_order_research_help since 2.40 B11 (spn_order_research_help_effect does the work).
+_RETIRED_244('common/scripted_effects/00_magical_research_effects.txt',
 """mr_resolve_research_effect = {
 	change_variable = {
 		name = mr_required_breakthroughs
@@ -4641,7 +4646,8 @@ E('common/scripted_effects/00_variety_magic_effects.txt',
 """)
 
 # 2.39 B14 -- register: age_ranked_health_vulnerability_threshold_trigger: supernatural_hunter, supernatural_hybrid, supernatural_vampire, supernatural_werewolf (mod line 45)
-E('common/scripted_triggers/20_health_overwritten_triggers.txt',
+# 2.44 C1: RETIRED. The trigger is removed from this file (upstream_edits_244.py).
+_RETIRED_244('common/scripted_triggers/20_health_overwritten_triggers.txt',
 """		}
 		is_a_demon_trigger = yes
 """,
@@ -4654,7 +4660,8 @@ E('common/scripted_triggers/20_health_overwritten_triggers.txt',
 """)
 
 # 2.39 B14 -- register: immune_to_epidemic: supernatural_hybrid, supernatural_vampire, supernatural_werewolf (mod line 75)
-E('common/scripted_triggers/20_health_overwritten_triggers.txt',
+# 2.44 C1: RETIRED. The trigger moved to zz_spn_244_health_triggers.txt (Supernatural's own file).
+_RETIRED_244('common/scripted_triggers/20_health_overwritten_triggers.txt',
 """		has_trait = golem
 	}
 """,
@@ -5699,14 +5706,14 @@ E('localization/english/event_localization/witch_ep8_l_english.yml',
 # 2.39 (Supernatural) -- package P1 (WORK-ORDER-2.39)
 # =====================================================================================================================
 # 2.39 B2 -- the Mage capstone prints its one-path warning, as the Warlock (warlock_perk_tt) and the True Witch
-# (true_witch_perk_tt) already do. No `if` wrapper: can_be_picked already refuses the other two paths, so the warning can
-# always show. Rides after entry 137 (the Mage's memory), whose own text ends on the `#custom_tooltip = mage_p4_perk_ctt` line.
+# (true_witch_perk_tt) already do. 2.44 (Magic Paths rule): wrapped, so it shows only when the rule says one path; under
+# that rule can_be_picked refuses the other two paths, so the warning is always true where it shows. Rides after entry 137 (the Mage's memory), whose own text ends on the `#custom_tooltip = mage_p4_perk_ctt` line.
 E("common/lifestyle_perks/00_magic_1_arcane_tree_perks.txt",
 """		#custom_tooltip = mage_p4_perk_ctt
 		#custom_tooltip = mtriangulation_discount_ct
 """,
 """		#custom_tooltip = mage_p4_perk_ctt
-		custom_tooltip = archmage_perk_tt # 2.39 (Supernatural): one path only (WORK-ORDER-2.39 B2)
+		if = { limit = { spn_magic_paths_open_trigger = no } custom_tooltip = archmage_perk_tt } # 2.39 B2, 2.44: Magic Paths rule
 		#custom_tooltip = mtriangulation_discount_ct
 """)
 
@@ -8141,6 +8148,13 @@ try:
     _u242.register(E)
 except ImportError:
     print('upstream_edits_242.py not found: the 2.42 entries were not loaded')
+
+# ---- 2.44 (WORK-ORDER-2.44-final): this release's entries live in upstream_edits_244.py, beside this file ----
+try:
+    import upstream_edits_244 as _u244
+    _u244.register(E)
+except ImportError:
+    print('upstream_edits_244.py not found: the 2.44 entries were not loaded')
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)

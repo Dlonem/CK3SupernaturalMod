@@ -2,7 +2,7 @@
 #
 # THE DATA MODEL. One visible story cycle per pack (story_spn_pack, owned by the alpha). On the story:
 #   spn_pack_members (list), spn_pack_champions (list), spn_pack_alpha, spn_pack_second, spn_pack_size,
-#   spn_pack_champ_count, spn_pack_co_alpha / spn_pack_unified / spn_pack_unified_year / spn_pack_hybrid_gift (§15),
+#   spn_pack_champ_count, spn_pack_co_alpha / spn_pack_unified / spn_pack_hybrid_gift (§15),
 #   spn_pack_killer (written by the on_death hook for on_owner_death to read), spn_second_lost_to_alpha (§13.5).
 # On each member: var:spn_pack (the story) and var:spn_pack_size_cached (what the scaled pack modifier reads).
 # Globally: spn_packs, the list of every pack's alpha, kept by found / set alpha / break. Small: one entry a pack.
@@ -246,6 +246,10 @@ spn_pack_clear_modifiers_effect = {
 		limit = { has_character_modifier = spn_pack_mentality_modifier }
 		remove_all_character_modifier_instances = spn_pack_mentality_modifier
 	}
+	if = { # 2.44
+		limit = { has_character_modifier = spn_pack_strength_modifier }
+		remove_all_character_modifier_instances = spn_pack_strength_modifier
+	}
 	if = {
 		limit = { has_character_modifier = spn_two_spirits_modifier }
 		remove_all_character_modifier_instances = spn_two_spirits_modifier
@@ -355,6 +359,7 @@ spn_pack_refresh_effect = {
 			set_variable = { name = spn_pack_size_cached value = scope:spn_ref_scale }
 			spn_pack_clear_modifiers_effect = yes
 			add_character_modifier = { modifier = spn_pack_modifier years = 2 }
+			add_character_modifier = { modifier = spn_pack_strength_modifier years = 2 } # 2.44: every lifestyle, capped
 			if = {
 				limit = { has_perk = pack_mentality_perk }
 				add_character_modifier = { modifier = spn_pack_mentality_modifier years = 2 }
@@ -1533,7 +1538,6 @@ spn_pack_unify_effect = {
 	scope:spn_un_pack = {
 		set_variable = { name = spn_pack_co_alpha value = scope:spn_un_other }
 		set_variable = { name = spn_pack_unified value = yes }
-		set_variable = { name = spn_pack_unified_year value = current_year }
 		if = {
 			limit = {
 				OR = {

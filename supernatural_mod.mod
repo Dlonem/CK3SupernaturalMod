@@ -1,4 +1,4 @@
-version="2.43"
+version="2.44"
 picture="thumbnail.png"
 tags={
 	"Alternative History"

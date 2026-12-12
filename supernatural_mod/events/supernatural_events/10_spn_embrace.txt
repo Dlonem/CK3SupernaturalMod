@@ -60,7 +60,11 @@ spn_embrace.0001 = {
 					}
 					trigger_event = spn_embrace.0002
 				}
-				25 = {
+				15 = { # 2.44: a bad vial more often sickens than kills (was 25 dead)
+					custom_tooltip = spn_embrace.sick.tt
+					spn_embrace_sick_effect = yes
+				}
+				10 = {
 					custom_tooltip = spn_embrace.0001.a.die.tt
 					modifier = {
 						add = {
@@ -97,7 +101,11 @@ spn_embrace.0001 = {
 					}
 					trigger_event = spn_embrace.0003
 				}
-				25 = {
+				15 = { # 2.44: a bad vial more often sickens than kills (was 25 dead)
+					custom_tooltip = spn_embrace.sick.tt
+					spn_embrace_sick_effect = yes
+				}
+				10 = {
 					custom_tooltip = spn_embrace.0001.a.die.tt
 					modifier = {
 						add = {
@@ -138,8 +146,20 @@ spn_embrace.0001 = {
 					}
 					hidden_effect = {
 						random_list = {
-							50 = { trigger_event = spn_embrace.0002 } #Pale Moon
-							50 = { trigger_event = spn_embrace.0003 } #Crimson Night
+							# 2.44: the vial is of the kind that is near (the wolf's when a wolf is; the vampire's otherwise)
+							50 = { #Pale Moon
+								trigger = { spn_embrace_kind_near_trigger = { TRAIT = supernatural_werewolf KIND = werewolf } }
+								trigger_event = spn_embrace.0002
+							}
+							50 = { #Crimson Night
+								trigger = {
+									OR = {
+										spn_embrace_kind_near_trigger = { TRAIT = supernatural_vampire KIND = vampire }
+										NOT = { spn_embrace_kind_near_trigger = { TRAIT = supernatural_werewolf KIND = werewolf } }
+									}
+								}
+								trigger_event = spn_embrace.0003
+							}
 						}
 					}
 				}
@@ -147,7 +167,11 @@ spn_embrace.0001 = {
 					custom_tooltip = spn_embrace.0001.a.nothing.tt
 					trigger_event = spn_embrace.0005 #Nothing At All
 				}
-				15 = {
+				9 = { # 2.44: a bad vial more often sickens than kills (was 15 dead)
+					custom_tooltip = spn_embrace.sick.tt
+					spn_embrace_sick_effect = yes
+				}
+				6 = {
 					custom_tooltip = spn_embrace.0001.a.die.tt
 					modifier = {
 						add = {
@@ -411,15 +435,20 @@ spn_embrace.1002 = {
 
 				modifier = { add = -15 has_trait = craven }
 			}
-			25 = { #Die
+			15 = { # 2.44: the reckless answer can maim (spn_embrace_maimed_effect) before it kills; death was 25
+				custom_tooltip = spn_embrace.maimed.tt
+				spn_embrace_maimed_effect = yes
+				trigger_event = spn_embrace.1003
+			}
+			10 = { #Die
 				death = { death_reason = spn_death_throat_ripped_out }
-				modifier = { add = -15 has_trait = brave }
-				modifier = { add = -15 has_trait = giant }
-				modifier = { add = -5 has_trait = strong }
-				modifier = { add = -10 has_trait = athletic }
-				modifier = { add = -10 has_trait = wrathful }
+				modifier = { add = -6 has_trait = brave }
+				modifier = { add = -6 has_trait = giant }
+				modifier = { add = -2 has_trait = strong }
+				modifier = { add = -4 has_trait = athletic }
+				modifier = { add = -4 has_trait = wrathful }
 
-				modifier = { add = 15 has_trait = craven }
+				modifier = { add = 6 has_trait = craven }
 			}
 		}
 	}
@@ -449,13 +478,14 @@ spn_embrace.1002 = {
 				modifier = { add = -15 has_trait = wrathful }
 				modifier = { add = -10 has_trait = impatient }
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_throat_ripped_out }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.1005
 				modifier = { add = -15 has_trait = calm }
 				modifier = { add = -5 has_trait = patient }
 				modifier = { add = -10 has_trait = shrewd }
 				modifier = { add = -15 has_trait = diplomat }
-
 				modifier = { add = 15 has_trait = wrathful }
 				modifier = { add = 10 has_trait = impatient }
 			}
@@ -480,11 +510,12 @@ spn_embrace.1002 = {
 				modifier = { add = -15 has_trait = brave }
 
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_throat_ripped_out }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.1005
 				modifier = { add = -15 has_trait = craven }
 				modifier = { add = -15 has_trait = athletic }
-
 				modifier = { add = 15 has_trait = brave }
 			}
 		}
@@ -511,8 +542,10 @@ spn_embrace.1002 = {
 					}
 				}
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_throat_ripped_out }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.1006
 				modifier = {
 					add = {
 						value = health
@@ -854,10 +887,34 @@ spn_embrace.1013 = {
 
 	option = {
 		name = spn_embrace.1013.a
-		custom_tooltip = spn_embrace.1013.a.tt
-		death = {
-			death_reason = spn_death_throat_ripped_out
-			killer = scope:spn_new_created_vampire
+		# 2.44 (Thomas, 9 Dec): this was one answer and it was your death. Calling the guards on a vampire is still the
+		# reckless answer, so it can still kill; more often it costs blood, or an eye. The odds stay unseen.
+		custom_tooltip = spn_embrace.1013.a.tt2
+		hidden_effect = {
+			random_list = {
+				50 = {
+					spn_embrace_price_effect = yes
+					send_interface_toast = {
+						type = event_toast_effect_bad
+						title = spn_embrace.1013.lived.t
+						desc = spn_embrace.1013.lived.desc
+					}
+				}
+				30 = {
+					spn_embrace_maimed_effect = yes
+					send_interface_toast = {
+						type = event_toast_effect_bad
+						title = spn_embrace.1013.lived.t
+						desc = spn_embrace.1013.maimed.desc
+					}
+				}
+				20 = {
+					death = {
+						death_reason = spn_death_throat_ripped_out
+						killer = scope:spn_new_created_vampire
+					}
+				}
+			}
 		}
 	}
 
@@ -937,14 +994,14 @@ spn_embrace.2001 = {
 		}
 
 		random_list = {
-			25 = {
-				custom_tooltip = spn_embrace.2001.a.surv.tt #Chance of Death
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.2003
 				modifier = { add = -10 has_trait = strong }
 				modifier = { add = -10 has_trait = athletic }
 				modifier = { add = -15 has_trait = craven }
-
 				modifier = { add = 15 has_trait = brave }
-
 				modifier = {
 					add = {
 						value = health
@@ -956,7 +1013,6 @@ spn_embrace.2001 = {
 						}
 					}
 				}
-				trigger_event = spn_embrace.2002 #Die
 			}
 			75 = {
 				custom_tooltip = spn_embrace.1002.surv.tt #Chance of Survival
@@ -995,8 +1051,10 @@ spn_embrace.2001 = {
 		}
 
 		random_list = {
-			25 = {
-				custom_tooltip = spn_embrace.2001.a.surv.tt #Chance of Death
+			25 = { # 2.44: was death. Hiding is not the reckless answer: hurt, shaken and alive (spn_embrace_price_effect).
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.2005
 				modifier = { add = -10 has_trait = calm }
 				modifier = { add = -5 has_trait = patient }
 				modifier = { add = -15 has_trait = brave }
@@ -1016,7 +1074,6 @@ spn_embrace.2001 = {
 						}
 					}
 				}
-				trigger_event = spn_embrace.2004 #Die
 			}
 			75 = {
 				custom_tooltip = spn_embrace.1002.surv.tt #Chance of Survival
@@ -1048,6 +1105,7 @@ spn_embrace.2001 = {
 #The hunted, Die
 spn_embrace.2002 = {
 	type = character_event
+	orphan = yes # 2.44: the careful answers no longer kill, so nothing leads here now. Kept, with its text, for the day one does.
 	title = spn_embrace.2002.t
 	desc = spn_embrace.2002.desc.a
 	theme = intrigue
@@ -1094,6 +1152,7 @@ spn_embrace.2003 = {
 #The hunted, 2nd Die
 spn_embrace.2004 = {
 	type = character_event
+	orphan = yes # 2.44: the careful answers no longer kill, so nothing leads here now. Kept, with its text, for the day one does.
 	title = spn_embrace.2004.t
 	desc = spn_embrace.2004.desc.a
 	theme = intrigue
@@ -1198,11 +1257,16 @@ spn_embrace.2011 = {
 				}
 				trigger_event = spn_embrace.2012 #Live
 			}
-			25 = {
+			15 = { # 2.44: the reckless answer can maim (spn_embrace_maimed_effect) before it kills; death was 25
+				custom_tooltip = spn_embrace.maimed.tt
+				spn_embrace_maimed_effect = yes
+				trigger_event = spn_embrace.2012
+			}
+			10 = {
 				custom_tooltip = spn_embrace.2001.a.surv.tt #Chance of Death
-				modifier = { add = -10 has_trait = brave }
-				modifier = { add = -5 has_trait = wrathful }
-				modifier = { add = 15 has_trait = craven }
+				modifier = { add = -4 has_trait = brave }
+				modifier = { add = -2 has_trait = wrathful }
+				modifier = { add = 6 has_trait = craven }
 
 				modifier = {
 					add = {
@@ -1252,14 +1316,14 @@ spn_embrace.2011 = {
 				}
 				trigger_event = spn_embrace.2015 #Survive
 			}
-			25 = {
-				custom_tooltip = spn_embrace.2001.a.surv.tt #Chance of Death
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.2015
 				modifier = { add = -10 has_trait = strong }
 				modifier = { add = -5 has_trait = athletic }
 				modifier = { add = -15 has_trait = craven }
-
 				modifier = { add = 15 has_trait = brave }
-
 				modifier = {
 					add = {
 						value = prowess
@@ -1271,7 +1335,6 @@ spn_embrace.2011 = {
 						}
 					}
 				}
-
 				modifier = {
 					add = {
 						value = health
@@ -1283,7 +1346,6 @@ spn_embrace.2011 = {
 						}
 					}
 				}
-				trigger_event = spn_embrace.2016 #Die
 			}
 		}
 	}
@@ -1430,6 +1492,7 @@ spn_embrace.2015 = {
 #Flee Death
 spn_embrace.2016 = {
 	type = character_event
+	orphan = yes # 2.44: the careful answers no longer kill, so nothing leads here now. Kept, with its text, for the day one does.
 	title = spn_embrace.2016.t
 	desc = spn_embrace.2016.desc.a
 	theme = intrigue
@@ -1519,8 +1582,10 @@ spn_embrace.3001 = {
 				modifier = { add = -10 has_trait = brave }
 				modifier = { add = 10 has_trait = craven }
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_dragged_out_from_hiding }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.3002
 				modifier = { add = 10 has_trait = brave }
 				modifier = { add = -10 has_trait = craven }
 			}
@@ -1552,14 +1617,15 @@ spn_embrace.3001 = {
 
 				modifier = { add = -10 has_trait = craven }
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_chased_down_and_devoured }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.price.tt
+				spn_embrace_price_effect = yes
+				trigger_event = spn_embrace.3003
 				modifier = { add = -5 has_trait = shrewd }
 				modifier = { add = -5 has_trait = intellect_good_1 }
 				modifier = { add = -5 has_trait = intellect_good_2 }
 				modifier = { add = -10 has_trait = intellect_good_3 }
 				modifier = { add = -15 has_trait = athletic }
-
 				modifier = { add = 10 has_trait = craven }
 			}
 		}
@@ -1589,8 +1655,10 @@ spn_embrace.3001 = {
 				modifier = { add = -5 has_trait = shrewd }
 				modifier = { add = -10 has_trait = brave }
 			}
-			25 = { #Die
-				death = { death_reason = spn_death_devoured_in_bed }
+			25 = { # 2.44: was death. Hurt, shaken and alive (spn_embrace_price_effect); only the reckless answers can kill.
+				custom_tooltip = spn_embrace.shaken.tt
+				add_stress = major_stress_impact_gain # spared, as The Morning After says; it costs him his sleep
+				trigger_event = spn_embrace.3005
 				modifier = { add = -10 has_trait = craven }
 				modifier = { add = -5 has_trait = lunatic_1 }
 				modifier = { add = 5 has_trait = intellect_good_3 }
@@ -1635,7 +1703,12 @@ spn_embrace.3001 = {
 					}
 				}
 			}
-			25 = { #Die
+			15 = { # 2.44: the reckless answer can maim (spn_embrace_maimed_effect) before it kills; death was 25
+				custom_tooltip = spn_embrace.maimed.tt
+				spn_embrace_maimed_effect = yes
+				trigger_event = spn_embrace.3006
+			}
+			10 = { #Die
 				death = { death_reason = spn_death_attacking_raging_beast }
 				modifier = {
 					add = {

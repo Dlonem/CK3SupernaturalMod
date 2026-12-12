@@ -221,7 +221,7 @@ spn_on_genetic_birth = {
 		 			has_game_rule = spn_vampire_trait_inheritance
 		 			has_game_rule = spn_immortal_only_trait_inheritance
 		 			has_game_rule = spn_yes_trait_inheritance
-		 			#has_game_rule = spn_no_hybrid_trait_inheritance
+		 			has_game_rule = spn_no_hybrid_trait_inheritance # 2.44: restored with the pregnancy gate
 		 		}
 		 		scope:real_father = { has_trait = supernatural_hybrid }
 		 	}
@@ -307,6 +307,18 @@ spn_check_pregnancy = {
 			trigger_event = {
 				on_action = spn_on_pregnancy_mother_events
 			}
+		}
+		else_if = { # 2.44 (Thomas, 9 Dec: "absolutely no vampire children") -- the Vampire Pregnancy rule. Ahead of every
+			# other branch, demon pregnancies included, so no route lets a vampire conceive or father a child.
+			limit = {
+				NOT = { has_game_rule = spn_vampire_pregnancy_on }
+				OR = {
+					has_trait = supernatural_vampire
+					scope:real_father = { has_trait = supernatural_vampire }
+				}
+			}
+			end_pregnancy = yes
+			pregnancy_cleanup_effect = yes
 		}
 		else_if = { #Demon pregnancy (gated by spn_enable_demon_inheritance, independent of the werewolf rule)
 			limit = {

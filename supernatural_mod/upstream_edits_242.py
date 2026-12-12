@@ -301,11 +301,11 @@ can_spend_huge_ps_trigger = {
 			has_gdp_dlc_trigger = yes
 			scope:actor = {
 				government_has_flag = government_is_merchant
-				gold >= root.gdp_loan_money_max_gold_value # the demon pays it out of his own purse (magic_ev8.17)
+				gold >= root.spn_cyro_coin_value # the demon pays it out of his own purse (magic_ev8.17)
 			}
 		}
 		show_as_tooltip = {
-			add_gold = gdp_loan_money_max_gold_value
+			add_gold = spn_cyro_coin_value
 			remove_mortal_soul_effect = yes
 		}
 		hidden_effect = { add_character_flag = { flag = spn_cyro_coin_flag days = 5 } }
@@ -335,7 +335,7 @@ can_spend_huge_ps_trigger = {
 			scope:recipient = { remove_character_flag = spn_cyro_coin_flag }
 			pay_short_term_gold = { # the demon's own coin, not gold from nowhere
 				target = scope:recipient
-				gold = scope:recipient.gdp_loan_money_max_gold_value
+				gold = scope:recipient.spn_cyro_coin_value
 			}
 		}
 		else_if = {

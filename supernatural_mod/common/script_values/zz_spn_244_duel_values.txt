@@ -1,0 +1,248 @@
+﻿# Supernatural 2.44 -- THE FIGHT AT THE DOOR, fought out (Thomas, 10 Dec: "they're not just going to get a % chance to
+# kill it, especially if it's another player"). The numbers of the duel. Effects: zz_spn_244_duel_effects.txt; events:
+# events/supernatural_events/zz_spn_244_duel_events.txt (namespace spn_duel).
+#
+# THE RULE THAT KEEPS IT HONEST: the duel does not invent its own balance. It starts from the two weights of the
+# single roll (spn_hunt_fight_effect, zz_spn_hunt_effects.txt): prowess, the hunter's Monster Hunting, the creature's
+# track, its form, the kit, daylight, the county's men, hunter guests, the pack, a forewarned creature, a champion's
+# hide. Those two weights give the hunter's chance in the single roll. A duel to three telling blows would make a
+# favourite more of a favourite, so the chance of ONE exchange is pulled towards even (x0.58) by as much as three
+# blows pull it back. Worked through 40,000 fights a line (build record, duel_sim.py):
+#   single roll 15% -> duel 16% | 35 -> 34 | 50 -> 50 | 65 -> 66 | 78 -> 78 | 90 -> 88
+# What the duel adds on top is choice: three stances that beat one another.
+# WHAT A SIDE BROUGHT IS NOT PAID TWICE (review, round 6). The daylight the hunter waited for and the county's men are
+# in the roll's weights already. In a duel their worth is HELD BACK from the edge and played as one move instead
+# (spn_duel_defender_weight_value). The dark is a vampire's answer to a hunter who did not wait for the day (a
+# hybrid's is its other shape); the
+# roll has no such term, so its worth comes off the creature's side first and the creature plays it back. Either
+# way the duel as a whole stays at the roll's odds (within about three points, with every move in play).
+# The pack stays in the edge, where its size counts. Changing shape in the middle of the fight is real: it is the
+# door's "Let it out", with the door's price, and the edge is simply read again with the form in it.
+
+# ----------------------------------------------------------------------------------------------------------
+# The two weights of the single roll, as values. Root = the DEFENDER; scope:spn_hunter, scope:spn_hunt_activity.
+# THESE MIRROR the modifiers inside spn_hunt_fight_roll_effect's `duel` block, line for line and in the same order.
+# Change one, change the other (the roll is still what an AI hunter and an AI creature use).
+# ----------------------------------------------------------------------------------------------------------
+spn_hunt_fight_defender_weight_value = {
+	value = 50
+	# prowess: at most +-25
+	add = {
+		value = prowess
+		subtract = scope:spn_hunter.prowess
+		min = -25
+		max = 25
+	}
+	# the creature's track: up to +60
+	add = {
+		value = spn_hunt_creature_track_value
+		multiply = 0.6
+	}
+	if = {
+		limit = { is_shapeshifted_trigger = yes }
+		add = 15
+	}
+	if = {
+		limit = {
+			has_character_modifier = spn_evolved_modifier
+			is_shapeshifted_trigger = no
+		}
+		add = 15
+	}
+	if = {
+		limit = { has_trait = supernatural_hybrid }
+		add = 10
+	}
+	if = {
+		limit = { has_character_flag = spn_forewarned }
+		add = 10
+	}
+	# kit, daylight, the county's men, guests, the pack: everything on the activity, off the creature's side
+	if = {
+		limit = { scope:spn_hunt_activity = { exists = var:spn_hunt_fight_bonus } }
+		subtract = scope:spn_hunt_activity.var:spn_hunt_fight_bonus
+	}
+	# 2.44: the long-lived
+	add = spn_hunt_age_weight_value
+	# Hide Strength, then the True Alpha, after every add (as in the roll)
+	if = {
+		limit = { spn_is_champion_trigger = yes }
+		multiply = spn_hide_strength_value
+	}
+	else_if = {
+		limit = { has_trait = spn_true_alpha }
+		multiply = 1.25
+	}
+	if = {
+		limit = {
+			has_trait = spn_vade_bound
+			scope:spn_hunt_activity = { NOT = { any_attending_character = { spn_is_champion_trigger = yes } } }
+		}
+		add = 60
+	}
+	min = 10
+}
+spn_hunt_fight_hunter_weight_value = {
+	value = 50
+	add = {
+		value = scope:spn_hunter.prowess
+		subtract = prowess
+		min = -25
+		max = 25
+	}
+	# the hunter's Monster Hunting: up to +60
+	add = {
+		value = "scope:spn_hunter.has_trait_xp(supernatural_hunter|monster_hunting)"
+		multiply = 0.6
+	}
+	if = {
+		limit = { scope:spn_hunter = { has_trait = spn_true_monster_hunter } }
+		add = 10
+	}
+	min = 10
+}
+
+# 2.44 (Thomas: "definitely their age plays into things"). Root = the creature. One point for every 25 years since it
+# stopped ageing, at most 10 (250 years). In the roll and in the duel alike.
+spn_hunt_age_weight_value = {
+	value = 0
+	if = {
+		limit = { spn_duel_creature_trigger = yes } # a mortal witch's years are not these years; a demon has its own ladder
+		add = {
+			value = spn_years_as_immortal
+			divide = 25
+			min = 0
+			max = 10
+		}
+	}
+}
+
+# The creature's weight AS THE DUEL USES IT: the roll's, with what is played as a move held back (see the header).
+# Root = the defender. The three conditions never change during a duel, so reading it again in the middle (after a
+# change of shape) keeps holding back what was held back.
+spn_duel_defender_weight_value = {
+	value = spn_hunt_fight_defender_weight_value
+	if = {
+		limit = { spn_duel_holds_light_trigger = yes }
+		add = 15
+	}
+	if = {
+		limit = { spn_duel_holds_men_trigger = yes }
+		add = 10
+	}
+	if = {
+		limit = { spn_duel_holds_dark_trigger = yes }
+		subtract = 15
+	}
+	min = 10
+}
+
+# The hunter's chance as one roll of those two weights, in percent. Root = the defender.
+spn_duel_roll_chance_value = {
+	value = spn_hunt_fight_hunter_weight_value
+	multiply = 100
+	divide = {
+		value = spn_hunt_fight_hunter_weight_value
+		add = spn_duel_defender_weight_value
+	}
+}
+
+# THE EDGE: the hunter's chance to win one exchange before stances, in percent. Root = the defender. Banked on the
+# activity (var:spn_duel_edge) when the duel begins, and again when the creature changes shape in the middle of it.
+spn_duel_edge_value = {
+	value = spn_duel_roll_chance_value
+	subtract = 50
+	multiply = 0.58
+	add = 50
+	min = 15
+	max = 85
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# ONE EXCHANGE. Scope: the hunt (activity). var:spn_duel_h_move = flag:guard | steady | press | light | men;
+# var:spn_duel_d_move = flag:guard | steady | press | shift | dark. The hunter's chance to win it, in percent.
+#   Press beats Steady (+12), Steady beats Guard (+8), Guard beats Press (+12); like against like is the edge alone.
+#   What a side brought (daylight, the county's men; the dark) is 12, once, and no stance turns it.
+#   Changing shape has no number of its own: the shape is in the edge from that exchange on, and no stance turns it.
+#   The right tool in the hunter's hand (stake or silver for this creature) has no number here: its +15 (and the
+#   wrong kit's -10) is in the edge, in every exchange. var:spn_duel_kit only names his Press for what he carries.
+# ----------------------------------------------------------------------------------------------------------
+spn_duel_exchange_chance_value = {
+	value = var:spn_duel_edge
+	if = {
+		limit = { var:spn_duel_h_move = flag:press var:spn_duel_d_move = flag:steady }
+		add = 12
+	}
+	else_if = {
+		limit = { var:spn_duel_h_move = flag:steady var:spn_duel_d_move = flag:press }
+		subtract = 12
+	}
+	else_if = {
+		limit = { var:spn_duel_h_move = flag:steady var:spn_duel_d_move = flag:guard }
+		add = 8
+	}
+	else_if = {
+		limit = { var:spn_duel_h_move = flag:guard var:spn_duel_d_move = flag:steady }
+		subtract = 8
+	}
+	else_if = {
+		limit = { var:spn_duel_h_move = flag:guard var:spn_duel_d_move = flag:press }
+		add = 12
+	}
+	else_if = {
+		limit = { var:spn_duel_h_move = flag:press var:spn_duel_d_move = flag:guard }
+		subtract = 12
+	}
+	if = {
+		limit = {
+			OR = {
+				var:spn_duel_h_move = flag:light
+				var:spn_duel_h_move = flag:men
+			}
+		}
+		add = 12
+	}
+	if = {
+		limit = { var:spn_duel_d_move = flag:dark }
+		subtract = 12
+	}
+	min = 5
+	max = 95
+}
+
+# The loser of the exchange may be hurt. Scope: the hunt, after the exchange (var:spn_duel_last_won is set).
+# By what the LOSER was doing: guarding 10, steady 25, pressing 45, anything else 25; +15 if the winner pressed.
+# A wound here is never a death (increase_wounds_no_death_effect), and each of the two can be wounded only ONCE in a
+# duel (var:spn_duel_h_hurt / _d_hurt; a hunter hurt in the duel is not wounded again for falling back at Overmatched).
+spn_duel_wound_chance_value = {
+	value = 25
+	if = {
+		limit = { var:spn_duel_last_won = flag:hunter }
+		if = {
+			limit = { var:spn_duel_d_move = flag:guard }
+			subtract = 15
+		}
+		else_if = {
+			limit = { var:spn_duel_d_move = flag:press }
+			add = 20
+		}
+		if = {
+			limit = { var:spn_duel_h_move = flag:press }
+			add = 15
+		}
+	}
+	else = {
+		if = {
+			limit = { var:spn_duel_h_move = flag:guard }
+			subtract = 15
+		}
+		else_if = {
+			limit = { var:spn_duel_h_move = flag:press }
+			add = 20
+		}
+		if = {
+			limit = { var:spn_duel_d_move = flag:press }
+			add = 15
+		}
+	}
+}

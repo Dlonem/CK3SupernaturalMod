@@ -11,8 +11,26 @@
 # the price is that a city notices a man who never gets older.
 spn_silk.0001 = {
 	type = character_event
-	title = spn_silk.0001.t
-	desc = spn_silk.0001.desc
+	# 2.44 round 4: step two of the exposure ladder (spn_exposure_ladder_effect) brings this to any ruler, with a lord's
+	# title and text; a doge keeps his own.
+	title = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { spn_is_doge_trigger = yes }
+				desc = spn_silk.0001.t
+			}
+			desc = spn_silk.0001.t_lord
+		}
+	}
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { spn_is_doge_trigger = yes }
+				desc = spn_silk.0001.desc
+			}
+			desc = spn_silk.0001.desc_lord
+		}
+	}
 	theme = intrigue
 	override_background = { reference = council_chamber }
 	left_portrait = {
@@ -35,16 +53,19 @@ spn_silk.0001 = {
 				has_trait_xp = { trait = supernatural_hybrid track = hybrid_vampirism value >= 20 }
 			}
 		}
-		spn_compel_pay_amount_effect = { AMOUNT = 20 }
-		add_character_flag = { flag = spn_doge_talk_cooldown years = 25 }
+		# 2.44: they no longer remember counting; the ladder steps back. Round 5: it wears thin
+		# (spn_exposure_forget_effect); when it does not hold, the talk goes on as if he had let them talk.
+		spn_exposure_forget_effect = { AMOUNT = 20 YEARS = 25 FAIL = spn_exposure_forget_talk_goes_on_effect FAIL_TT = spn_exposure_forget_fail_talk_tt FAIL_TOAST = spn_exposure_written_talk_toast_desc }
 		ai_chance = {
 			base = 40
 			ai_value_modifier = { ai_boldness = 0.5 }
+			modifier = { factor = 0.3 has_character_flag = spn_exposure_forget_worn }
 		}
 	}
 	# A portrait of my late father, hung where everyone can see the likeness.
 	option = {
 		name = spn_silk.0001.b
+		trigger = { gold >= medium_gold_value } # 2.44: the ladder brings this to every ruling creature, rich or not
 		remove_short_term_gold = medium_gold_value
 		add_prestige = minor_prestige_gain
 		add_character_flag = { flag = spn_doge_talk_cooldown years = 15 }
@@ -59,7 +80,12 @@ spn_silk.0001 = {
 		capital_county ?= { add_county_modifier = { modifier = spn_doge_rumours_modifier years = 10 } }
 		add_stress = minor_stress_impact_gain
 		add_character_flag = { flag = spn_doge_talk_cooldown years = 10 }
-		ai_chance = { base = 30 }
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = content }
+			modifier = { add = 15 has_trait = lazy }
+			modifier = { add = -20 has_trait = paranoid }
+		}
 	}
 }
 

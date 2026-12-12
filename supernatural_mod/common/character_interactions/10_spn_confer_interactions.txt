@@ -43,7 +43,7 @@
 		prison = no
 	}
 
-	ai_frequency = 4
+	ai_frequency = 6 # 2.44 round 7: was 4
 
 	is_shown = {
 		scope:recipient = { spn_can_become_creature_trigger = yes } # 2.40 (WORK-ORDER-2.40 D2/G8a): never a golem, nor blood that will not take
@@ -85,13 +85,16 @@
 	ai_max_reply_days = 5
 
 	ai_will_do = {
-		base = 5
+		# 2.44 round 7: blood heals, and it is the first step to a turning (spn_turn_into_vampire needs it in them). Kin
+		# weigh less, an adventurer's or merchant's own people more, and the old less: blood in an old man's veins when he
+		# dies brings him back at that age (spn_vampire_blood_second_chance, 10_death.txt).
+		base = 2 # was 5
 
 		modifier = { trigger = { scope:recipient = { has_relation_friend = scope:actor NOT = { has_relation_best_friend = scope:actor } } } add = 15 }
 		modifier = { trigger = { scope:recipient = { has_relation_best_friend = scope:actor } } add = 25 }
 		modifier = { trigger = { scope:recipient = { has_relation_lover = scope:actor NOT = { has_relation_soulmate = scope:actor } } } add = 20 }
 		modifier = { trigger = { scope:recipient = { has_relation_soulmate = scope:actor } } add = 35 }
-		modifier = { trigger = { scope:recipient = { is_child_of = scope:actor } } add = 20 }
+		modifier = { trigger = { scope:recipient = { is_child_of = scope:actor } } add = 10 } # 2.44: was 20
 		modifier = {
 			trigger = {
 				scope:recipient = { 
@@ -104,8 +107,25 @@
 			} 
 			add = 20 
 		}
-		modifier = { trigger = { scope:recipient = { NOT = { is_child_of = scope:actor } is_close_family_of = scope:actor } } add = 10 }
+		modifier = { trigger = { scope:recipient = { NOT = { is_child_of = scope:actor } is_close_family_of = scope:actor } } add = 5 } # 2.44: was 10
 		modifier = { trigger = { scope:actor = { has_trait = family_first } } add = 5 }
+		modifier = {
+			trigger = {
+				scope:actor = {
+					OR = {
+						is_landless_adventurer = yes
+						government_has_flag = government_is_merchant
+					}
+				}
+				scope:recipient = {
+					is_courtier_of = scope:actor
+					NOT = { is_close_or_extended_family_of = scope:actor }
+					NOT = { is_spouse_of = scope:actor }
+				}
+			}
+			add = 10
+		}
+		modifier = { trigger = { scope:recipient = { age >= 60 } } add = -10 }
 
 		modifier = {
 			add = {
@@ -297,7 +317,7 @@ spn_turn_into_vampire = { #Turn Character Into Vampire
 		prison = no
 	}
 
-	ai_frequency = 8
+	ai_frequency = 12 # 2.44 round 7: was 8
 
 	is_shown = {
 		scope:recipient = { spn_can_become_creature_trigger = yes } # 2.40 (WORK-ORDER-2.40 D2/G8a): never a golem, nor blood that will not take
@@ -336,35 +356,80 @@ spn_turn_into_vampire = { #Turn Character Into Vampire
 	ai_max_reply_days = 5
 
 	ai_will_do = {
-		base = 2
+		# 2.44 round 7 (Thomas, 10 Dec: "you don't want to be passing vampirism around willy-nilly... it was that or death").
+		# Turning someone is a choice a vampire makes for few people in a long life: the one it loves, the companions it chose,
+		# and the one who would otherwise die. Blood kin is no longer a reason on its own, the young are chosen before the old,
+		# and a maker who has made others already holds back. In the 10 Dec observer save a third of all AI turnings were the
+		# maker's own child; at these numbers a maker offers it to a healthy grown child with the blood in them about one year
+		# in thirty (was three years in four). Werewolf packs still run in families: spn_offer_gift and spn_force_gift are unchanged.
+		base = -10 # was 2
 
 		modifier = { trigger = { scope:recipient = { has_relation_friend = scope:actor NOT = { has_relation_best_friend = scope:actor } } } add = 10 }
-		modifier = { trigger = { scope:recipient = { OR = { has_relation_best_friend = scope:actor has_relation_soulmate = scope:actor } } } add = 30 }
-		modifier = { trigger = { scope:recipient = { has_relation_lover = scope:actor NOT = { has_relation_soulmate = scope:actor } } } add = 15 desc = "interaction_lover" }
-		modifier = { trigger = { scope:recipient = { is_child_of = scope:actor } } add = 25 }
-		modifier = { 
-			trigger = { 
-				scope:recipient = { is_child_of = scope:actor } 
-				scope:actor = { age > 40 }  # Older actor, likely has multiple kids
-			} 
-			add = 15 
-		}
-		modifier = { trigger = { scope:recipient = { NOT = { is_child_of = scope:actor } is_close_family_of = scope:actor } } add = 10 }
-		modifier = { trigger = { scope:recipient = { is_spouse_of = scope:actor } } add = 20 }
-		modifier = { trigger = { scope:recipient = { dynasty = scope:actor.dynasty } } add = 10 }
+		# 2.44 round 8 (Thomas, 10 Dec: "soulmate wife... closer to 65%"): a soulmate is the one a vampire turns.
+		modifier = { trigger = { scope:recipient = { has_relation_best_friend = scope:actor NOT = { has_relation_soulmate = scope:actor } } } add = 30 }
+		modifier = { trigger = { scope:recipient = { has_relation_soulmate = scope:actor } } add = 45 } # was 30
+		modifier = { trigger = { scope:recipient = { has_relation_lover = scope:actor NOT = { has_relation_soulmate = scope:actor } } } add = 25 desc = "interaction_lover" } # was 15 before 2.44, 20 in round 7
+		modifier = { trigger = { scope:recipient = { is_child_of = scope:actor } } add = 8 } # was 25, and 15 more when the maker was over 40
+		modifier = { trigger = { scope:recipient = { NOT = { is_child_of = scope:actor } is_close_family_of = scope:actor } } add = 3 } # was 10
+		modifier = { trigger = { scope:recipient = { is_spouse_of = scope:actor } } add = 18 } # was 20 before 2.44, 12 in round 7
+		# (2.44: the same-dynasty +10 is gone. A house is not a reason.)
 
 		modifier = {
-			add = { value = scope:recipient.health subtract = 4 multiply = -10 min = -40 max = 20 }
+			add = { value = scope:recipient.health subtract = 4 multiply = -10 min = -40 max = 30 } # max was 20
 		}
+		# That or death: someone who will not live out the year.
+		modifier = {
+			trigger = {
+				scope:recipient = {
+					OR = {
+						has_trait = wounded_3
+						has_trait = cancer
+						has_trait = consumption
+						has_trait = pneumonic
+						has_contagious_deadly_disease_trigger = yes
+					}
+				}
+			}
+			add = 10
+		}
+		# The age they will keep forever.
+		modifier = { trigger = { scope:recipient = { age >= 18 age <= 30 } } add = 8 }
+		# 2.44 round 8 (Thomas, 10 Dec: "if they're friends, best friends... you would never have to say goodbye"): a bond
+		# makes the years matter less (vanilla's has_any_moderate_good_relationship_with_character_trigger: a friend or a
+		# lover, best friends and soulmates included).
+		modifier = { trigger = { scope:recipient = { age >= 46 age < 60 NOT = { has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } } add = -15 }
+		modifier = { trigger = { scope:recipient = { age >= 60 NOT = { has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } } add = -40 }
+		modifier = { trigger = { scope:recipient = { age >= 60 has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } add = -5 }
+		# Chosen family: an adventurer's camp or a merchant company turns its own people before a house turns its kin.
+		modifier = {
+			trigger = {
+				scope:actor = {
+					OR = {
+						is_landless_adventurer = yes
+						government_has_flag = government_is_merchant
+					}
+				}
+				scope:recipient = {
+					is_courtier_of = scope:actor
+					NOT = { is_close_or_extended_family_of = scope:actor }
+					NOT = { is_spouse_of = scope:actor }
+				}
+			}
+			add = 15
+		}
+		# A maker who has made others holds back: -8 with one living progeny, -18 with two, -35 with three or more.
+		modifier = { trigger = { scope:actor = { any_relation = { type = pprogeny count >= 1 } } } add = -8 }
+		modifier = { trigger = { scope:actor = { any_relation = { type = pprogeny count >= 2 } } } add = -10 }
+		modifier = { trigger = { scope:actor = { any_relation = { type = pprogeny count >= 3 } } } add = -17 }
 
-		modifier = { trigger = { scope:recipient = { prowess >= 10 } } add = 15 }
+		modifier = { trigger = { scope:recipient = { prowess >= 10 } } add = 8 } # was 15
 		modifier = { trigger = { scope:recipient = { highest_held_title_tier = tier_county } } add = -10 }
 
 		modifier = { trigger = { scope:recipient = { has_relation_rival = scope:actor } } add = -100 }
 		modifier = { trigger = { scope:recipient = { has_relation_nemesis = scope:actor } } add = -200 }
 		modifier = { trigger = { scope:actor = { opinion = { target = scope:recipient value < 30 } } } add = -100 }
 
-		opinion_modifier = { who = scope:actor opinion_target = scope:recipient multiplier = 0.4 }
+		opinion_modifier = { who = scope:actor opinion_target = scope:recipient multiplier = 0.2 } # was 0.4: liking someone is not enough
 	}
 
 	ai_accept = {
@@ -381,6 +446,11 @@ spn_turn_into_vampire = { #Turn Character Into Vampire
 			desc = "health_status_tt"
 			add = { value = scope:recipient.health subtract = 4 multiply = -10 min = -40 max = 40 }
 		}
+		# 2.44 round 7 (Thomas, 10 Dec: "after age 60, it might be a little tough of a selling point"): the age they will keep.
+		modifier = { trigger = { scope:recipient = { age >= 46 age < 60 NOT = { has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } } add = -10 desc = "spn_turn_age_frozen" }
+		modifier = { trigger = { scope:recipient = { age >= 60 NOT = { has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } } add = -30 desc = "spn_turn_age_frozen" }
+		# 2.44 round 8: with someone they love, the years weigh less (and never having to say goodbye weighs more).
+		modifier = { trigger = { scope:recipient = { age >= 60 has_any_moderate_good_relationship_with_character_trigger = { CHARACTER = scope:actor } } } add = -10 desc = "spn_turn_age_frozen" }
 
 		modifier = {
 			desc = "offer_vassalization_interaction_aibehavior_power_tt"

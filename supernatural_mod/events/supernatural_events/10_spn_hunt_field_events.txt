@@ -203,7 +203,9 @@ spn_hunt.0152 = {
 		name = spn_hunt.0152.b
 		custom_tooltip = spn_hunt.0152.b.tt
 		spn_hunt_chance_change_effect = { VALUE = 8 }
-		scope:spn_hunt_activity = { change_variable = { name = spn_hunt_fight_bonus add = 5 } }
+		# 2.44 (11 Dec): a mark, read at the door (spn_hunt_compute_fight_bonus_effect). Added to the fight bonus here, the +5
+		# was lost: the door sets that variable back to 0 before it counts (2.35 to 2.44).
+		scope:spn_hunt_activity = { set_variable = { name = spn_hunt_watched_the_ground value = yes } }
 		ai_chance = {
 			base = 40
 			modifier = { add = 25 has_trait = patient }
@@ -339,6 +341,7 @@ spn_hunt.0154 = {
 			modifier = { add = 30 has_trait = brave }
 			modifier = { add = 25 exists = scope:spn_hunt_reader }
 			modifier = { add = -35 has_trait = craven }
+			modifier = { add = 15 prowess >= 14 }
 		}
 	}
 	# Walk it in daylight and read it properly.
@@ -363,7 +366,16 @@ spn_hunt.0154 = {
 spn_hunt.0155 = {
 	type = character_event
 	title = spn_hunt.0155.t
-	desc = spn_hunt.0155.desc
+	# 2.44 round 8: told by someone who cares about you when there is one (spn_warning_find_teller_effect); else the cook's sister.
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { scope:spn_warn_teller ?= { is_alive = yes } }
+				desc = spn_hunt.0155.desc_teller
+			}
+			desc = spn_hunt.0155.desc
+		}
+	}
 	theme = dread
 	override_background = { reference = corridor_night }
 	left_portrait = { character = root animation = paranoia }

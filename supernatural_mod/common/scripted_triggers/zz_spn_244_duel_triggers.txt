@@ -1,0 +1,141 @@
+﻿# Supernatural 2.44 -- the fight at the door, fought out. Triggers of the duel (zz_spn_244_duel_effects.txt).
+# Never put a scripted trigger in common/on_action/ (2.35d: the parser stops at it).
+
+# Character scope. The three kinds the duel is written for. A demon and a witch keep their own endings and the single roll.
+spn_duel_creature_trigger = {
+	OR = {
+		has_trait = supernatural_vampire
+		has_trait = supernatural_werewolf
+		has_trait = supernatural_hybrid
+	}
+	is_a_demon_trigger = no
+}
+
+# Any scope, inside spn_hunt_fight_effect (scope:spn_hunter, scope:spn_defender, scope:spn_hunt_activity bound).
+# Is THIS fight fought out, exchange by exchange? Only when a person is in it: an AI hunter and an AI creature keep the
+# single roll, which is the same odds without a window nobody would see. Not the last stand of Overmatched ("one more
+# exchange" is one roll, as it says: Press on calls spn_hunt_fight_roll_effect itself), not a coven sweep (five doors in
+# a night), never two duels at once, and not the Vade Maecum's bound against a hunter without the Blade (no fight at
+# all). Silverback's champion answering for the one he guards (spn_hunt.0200.h) also calls the roll itself.
+# Both must be able to fight NOW: the same test the duel's events make (spn_duel_live_trigger), so a duel never starts
+# that its first event would refuse.
+spn_duel_applies_trigger = {
+	NOT = { has_game_rule = spn_hunt_duel_roll }
+	exists = scope:spn_hunter
+	exists = scope:spn_defender
+	exists = scope:spn_hunt_activity
+	OR = {
+		scope:spn_hunter = { is_ai = no }
+		scope:spn_defender = { is_ai = no }
+	}
+	scope:spn_hunter = {
+		is_alive = yes
+		is_imprisoned = no
+		NOT = { this = scope:spn_defender }
+	}
+	scope:spn_defender = {
+		is_alive = yes
+		is_imprisoned = no
+		spn_duel_creature_trigger = yes
+	}
+	NAND = {
+		scope:spn_defender = { has_trait = spn_vade_bound }
+		scope:spn_hunter = { spn_wears_blade_trigger = no }
+	}
+	scope:spn_hunt_activity = {
+		NOR = {
+			has_variable = spn_hunt_final_stand
+			has_variable = spn_hunt_coven_running
+			has_variable = spn_duel_live
+		}
+	}
+}
+
+# Event scope. The duel is still on and both can still fight. Asked by every event of the chain and again by every option.
+spn_duel_live_trigger = {
+	exists = scope:spn_hunter
+	exists = scope:spn_defender
+	exists = scope:spn_hunt_activity
+	scope:spn_hunt_activity = { has_variable = spn_duel_live }
+	scope:spn_hunter = {
+		is_alive = yes
+		is_imprisoned = no
+	}
+	scope:spn_defender = {
+		is_alive = yes
+		is_imprisoned = no
+	}
+}
+
+# ---- What each side brought. Each can be used once in a duel (the var:spn_duel_used_* marks, on the hunt). ----
+# The three spn_duel_holds_* triggers say what is held back from the edge because it is played as a move
+# (spn_duel_defender_weight_value). Character scope: the DEFENDER. They do not ask whether the move has been used.
+spn_duel_holds_light_trigger = {
+	scope:spn_hunt_activity = { has_variable = spn_hunt_waited_daylight }
+	OR = {
+		has_trait = supernatural_vampire
+		has_trait = supernatural_hybrid
+	}
+}
+spn_duel_holds_men_trigger = {
+	scope:spn_hunt_activity = { has_variable = spn_hunt_brought_men }
+}
+spn_duel_holds_dark_trigger = {
+	scope:spn_hunt_activity = { NOT = { has_variable = spn_hunt_waited_daylight } }
+	has_trait = supernatural_vampire
+}
+
+# The hunter waited for daylight at Cornered, and it is a thing the light hurts.
+spn_duel_light_available_trigger = {
+	scope:spn_hunt_activity = {
+		has_variable = spn_hunt_waited_daylight
+		NOT = { has_variable = spn_duel_used_light }
+	}
+	scope:spn_defender = {
+		OR = {
+			has_trait = supernatural_vampire
+			has_trait = supernatural_hybrid
+		}
+	}
+}
+# He brought the county's men at Cornered. (Hunters who rode with him are in the edge, +5 each, all the way through.)
+spn_duel_men_available_trigger = {
+	scope:spn_hunt_activity = {
+		has_variable = spn_hunt_brought_men
+		NOT = { has_variable = spn_duel_used_men }
+	}
+}
+# A wolf or a hybrid who has not let it out yet (the conditions of "Let it out" at the door, spn_hunt.0200.f).
+spn_duel_shift_available_trigger = {
+	scope:spn_defender = {
+		OR = {
+			has_trait = supernatural_werewolf
+			has_trait = supernatural_hybrid
+		}
+		is_shapeshifted_trigger = no
+		spn_held_in_chains_trigger = no
+	}
+	scope:spn_hunt_activity = { NOT = { has_variable = spn_duel_used_shift } }
+}
+# A vampire, and the hunter did not wait for the day. (A hybrid's own move is its other shape; so the same two
+# conditions as spn_duel_holds_dark_trigger, plus "not played yet".)
+spn_duel_dark_available_trigger = {
+	scope:spn_defender = { has_trait = supernatural_vampire }
+	scope:spn_hunt_activity = {
+		NOR = {
+			has_variable = spn_hunt_waited_daylight
+			has_variable = spn_duel_used_dark
+		}
+	}
+}
+# ---- How the fight stands, for the words and the AI. Scope: the hunt. ----
+spn_duel_hunter_ahead_trigger = {
+	exists = var:spn_duel_h
+	exists = var:spn_duel_d
+	var:spn_duel_h > var:spn_duel_d
+}
+spn_duel_defender_ahead_trigger = {
+	exists = var:spn_duel_h
+	exists = var:spn_duel_d
+	var:spn_duel_d > var:spn_duel_h
+}

@@ -1,0 +1,1058 @@
+﻿# Supernatural 2.44 -- effects for the hunts (WORK-ORDER-2.44 4.1), the census by region, and the hooks into vanilla
+# (section 5). Each one extends a system the mod already had; the note above each says which.
+
+# ======================================================================================================================
+# THE WHISPER'S ONE WRITER. COUNTY scope. spn_mark_menace_effect calls it for an incident on clean ground (its STAGE 1),
+# and the two planted leads in the bite events call it through spn_menace_lead_whisper_effect (2.44 B+). The county is
+# also put on spn_whisper_counties, so a hunter can find it without walking the world (the 2.35d reason for
+# spn_menace_counties). spn_open_menace_trail_effect takes it off the list when a trail supersedes the whisper, and the
+# January census (spn_census_244_effect) drops the ones whose year has run out. KIND and SEVERITY are bare words.
+# ======================================================================================================================
+spn_menace_whisper_effect = {
+	set_variable = { name = spn_menace_whisper value = $CULPRIT$ years = 1 }
+	# 2.41 (B1) -- what the whisper was, so the culprit keeps it when a second incident opens the trail.
+	set_variable = { name = spn_menace_whisper_kind value = flag:$KIND$ years = 1 }
+	set_variable = { name = spn_menace_whisper_sev value = flag:$SEVERITY$ years = 1 }
+	if = {
+		limit = { NOT = { is_target_in_global_variable_list = { name = spn_whisper_counties target = this } } }
+		add_to_global_variable_list = { name = spn_whisper_counties target = this }
+	}
+}
+
+# 2.44 B+: a planted lead. COUNTY scope. Only on clean ground: a live trail or a live whisper is further along than a
+# lead, and is never written over.
+spn_menace_lead_whisper_effect = {
+	if = {
+		limit = {
+			NOT = { has_county_modifier = spn_menace_modifier }
+			NOT = { has_variable = spn_menace_whisper }
+		}
+		spn_menace_whisper_effect = { CULPRIT = $CULPRIT$ KIND = $KIND$ SEVERITY = $SEVERITY$ }
+	}
+}
+
+# ======================================================================================================================
+# RUMOURS (WORK-ORDER-2.44 4.1 B; Thomas, 8 Dec: hunts option (a)). CHARACTER scope: a hunter, root. He looks into one
+# whisper inside the Hunt's own leash (spn_rumour_in_reach_trigger), the one about the creature he has marked first
+# (var:spn_marked_werewolf, the bite events' lead). On a roll (spn_rumour_chance_value) the whisper becomes a trail.
+#
+# Not a second incident: the whisper is taken off the county BEFORE the trail is opened, so spn_open_menace_trail_effect
+# records the one incident the whisper was (its culprit, kind and severity) and not that incident twice. That is what
+# would have happened had the first-notice roll in spn_mark_menace_effect succeeded on the night; the drain the whisper
+# never ran runs now, once. Then the after-mark hook runs as for any mark (the Bloodied band, the date, the Powder, the
+# map). Never for a man: a human trail only opens on the whisper's second death (the 2.41 rule).
+# Callers: spn_hunter_rumours_decision (players), spn_244_hunter_rumours (the AI, zz_spn_244_on_actions.txt).
+# ======================================================================================================================
+spn_rumour_look_effect = {
+	spn_tc_bump_effect = { NAME = spn_tc_rumours }
+	if = {
+		limit = { exists = var:spn_marked_werewolf }
+		random_in_global_list = {
+			variable = spn_whisper_counties
+			limit = {
+				spn_rumour_in_reach_trigger = yes
+				var:spn_menace_whisper ?= root.var:spn_marked_werewolf
+			}
+			save_scope_as = spn_ru_county
+		}
+	}
+	# 2.44 round 8: and the one that killed his family (spn_bereaved_by), which he looks for first if nothing is marked.
+	if = {
+		limit = {
+			NOT = { exists = scope:spn_ru_county }
+			exists = var:spn_bereaved_by
+		}
+		random_in_global_list = {
+			variable = spn_whisper_counties
+			limit = {
+				spn_rumour_in_reach_trigger = yes
+				var:spn_menace_whisper ?= root.var:spn_bereaved_by
+			}
+			save_scope_as = spn_ru_county
+		}
+	}
+	if = {
+		limit = { NOT = { exists = scope:spn_ru_county } }
+		random_in_global_list = {
+			variable = spn_whisper_counties
+			limit = { spn_rumour_in_reach_trigger = yes }
+			save_scope_as = spn_ru_county
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_ru_county }
+		# Banked first: the whisper is gone by the time the trail opens.
+		scope:spn_ru_county = {
+			var:spn_menace_whisper = { save_scope_as = spn_ru_culprit }
+			# A flag held in a variable cannot be copied into a scope value directly (it saves 0; 2.41 boot 5): the helper
+			# reads it against each kind and saves the literal (zz_spn_241_ledger_effects.txt).
+			spn_kind_to_scope_value_effect = { NAME = spn_ru_kind VAR = var:spn_menace_whisper_kind }
+			if = {
+				limit = {
+					OR = {
+						var:spn_menace_whisper_sev ?= flag:kill
+						has_variable = spn_trail_whisper_blood
+					}
+				}
+				save_scope_value_as = { name = spn_ru_sev value = flag:kill }
+			}
+			else = {
+				save_scope_value_as = { name = spn_ru_sev value = flag:prowl }
+			}
+		}
+		# Nothing is rolled, and so nothing is removed, unless the kind was read as one a trail can be opened for.
+		if = {
+			limit = {
+				exists = scope:spn_ru_kind
+				NOT = { scope:spn_ru_kind = flag:human }
+			}
+			random = {
+				chance = spn_rumour_chance_value
+				save_scope_value_as = { name = spn_ru_held value = yes }
+			}
+		}
+		if = {
+			limit = { exists = scope:spn_ru_held }
+			spn_tc_bump_effect = { NAME = spn_tc_rumours_opened }
+			scope:spn_ru_county = {
+				if = { limit = { has_variable = spn_menace_whisper } remove_variable = spn_menace_whisper }
+				if = { limit = { has_variable = spn_menace_whisper_kind } remove_variable = spn_menace_whisper_kind }
+				if = { limit = { has_variable = spn_menace_whisper_sev } remove_variable = spn_menace_whisper_sev }
+			}
+			spn_rumour_open_trail_effect = yes
+			if = {
+				limit = { is_ai = no }
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = spn_rumour_toast_held
+					desc = spn_rumour_toast_held_desc
+					left_icon = root
+				}
+			}
+		}
+		else = {
+			if = {
+				limit = { is_ai = no }
+				send_interface_toast = {
+					type = event_toast_text_neutral
+					title = spn_rumour_toast_nothing
+					desc = spn_rumour_toast_nothing_desc
+					left_icon = root
+				}
+			}
+		}
+	}
+}
+
+# The trail effects take KIND and SEVERITY as bare words, so the banked values are turned back into words here.
+# scope:spn_mm_county and scope:spn_mm_culprit are the names spn_menace_after_mark_effect reads (zz_spn_240_trails_effects.txt).
+spn_rumour_open_trail_effect = {
+	scope:spn_ru_county = { save_scope_as = spn_mm_county }
+	scope:spn_ru_culprit = { save_scope_as = spn_mm_culprit }
+	save_temporary_scope_value_as = { name = spn_mm_hidden value = no } # read by the after-mark hook
+	# A rumour is not an incident: the three-day "marked recently" dedupe the trail effect puts on the culprit would make the
+	# death hook skip a real kill of his in those days. It is taken off again below unless he already had it.
+	scope:spn_ru_culprit = {
+		if = {
+			limit = { NOT = { has_character_flag = spn_menace_marked_recently } }
+			save_scope_value_as = { name = spn_ru_unflag value = yes }
+		}
+	}
+	if = {
+		limit = { scope:spn_ru_sev = flag:kill }
+		switch = {
+			trigger = scope:spn_ru_kind
+			flag:vampire = { spn_rumour_open_one_effect = { KIND = vampire SEVERITY = kill } }
+			flag:werewolf = { spn_rumour_open_one_effect = { KIND = werewolf SEVERITY = kill } }
+			flag:witch = { spn_rumour_open_one_effect = { KIND = witch SEVERITY = kill } }
+			flag:demon = { spn_rumour_open_one_effect = { KIND = demon SEVERITY = kill } }
+		}
+	}
+	else = {
+		switch = {
+			trigger = scope:spn_ru_kind
+			flag:vampire = { spn_rumour_open_one_effect = { KIND = vampire SEVERITY = prowl } }
+			flag:werewolf = { spn_rumour_open_one_effect = { KIND = werewolf SEVERITY = prowl } }
+			flag:witch = { spn_rumour_open_one_effect = { KIND = witch SEVERITY = prowl } }
+			flag:demon = { spn_rumour_open_one_effect = { KIND = demon SEVERITY = prowl } }
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_ru_unflag }
+		scope:spn_ru_culprit = { remove_character_flag = spn_menace_marked_recently }
+	}
+}
+spn_rumour_open_one_effect = {
+	spn_open_menace_trail_effect = { COUNTY = scope:spn_ru_county CULPRIT = scope:spn_ru_culprit KIND = $KIND$ SEVERITY = $SEVERITY$ }
+	spn_menace_after_mark_effect = { SEVERITY = $SEVERITY$ }
+}
+
+# ======================================================================================================================
+# THE CENSUS BY REGION (WORK-ORDER-2.44 4.1 D; Hellzcatz's question, 1 Dec). Debug only: one line in the January log
+# (spn_census_244_log), beside the trail census. Creatures and hunters count themselves once a year in the creature
+# pulse, as the 2.43 hunter funnel does; live trails are counted at the census itself.
+# Regions are tested in a fixed order and the first match wins, so a place inside two of them is counted once.
+# ======================================================================================================================
+spn_census_region_bump_effect = {
+	if = { limit = { $PROVINCE$ = { geographical_region = world_asia_minor } } spn_tc_bump_effect = { NAME = $PREFIX$_anatolia } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_middle_east } } spn_tc_bump_effect = { NAME = $PREFIX$_mideast } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_europe } } spn_tc_bump_effect = { NAME = $PREFIX$_europe } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_africa } } spn_tc_bump_effect = { NAME = $PREFIX$_africa } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_india } } spn_tc_bump_effect = { NAME = $PREFIX$_india } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_steppe } } spn_tc_bump_effect = { NAME = $PREFIX$_steppe } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_asia_china } } spn_tc_bump_effect = { NAME = $PREFIX$_china } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_asia_japan } } spn_tc_bump_effect = { NAME = $PREFIX$_japan } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_asia_korea } } spn_tc_bump_effect = { NAME = $PREFIX$_korea } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_asia_southeast } } spn_tc_bump_effect = { NAME = $PREFIX$_seasia } }
+	else_if = { limit = { $PROVINCE$ = { geographical_region = world_asia_east } } spn_tc_bump_effect = { NAME = $PREFIX$_easia } }
+	else = { spn_tc_bump_effect = { NAME = $PREFIX$_elsewhere } }
+}
+
+# One region at the census: last year's creature and hunter counts become the shown ones, and the counts restart.
+spn_census_region_roll_effect = {
+	spn_tc_init_effect = { NAME = spn_tc_ry_c_$R$ }
+	spn_tc_init_effect = { NAME = spn_tc_ry_h_$R$ }
+	set_global_variable = { name = spn_tc_r_c_$R$ value = global_var:spn_tc_ry_c_$R$ }
+	set_global_variable = { name = spn_tc_r_h_$R$ value = global_var:spn_tc_ry_h_$R$ }
+	set_global_variable = { name = spn_tc_ry_c_$R$ value = 0 }
+	set_global_variable = { name = spn_tc_ry_h_$R$ value = 0 }
+	set_global_variable = { name = spn_tc_rt_$R$ value = 0 }
+}
+
+# NO SCOPE NEEDED. The whisper list is new in 2.44, and a save from before it has whispers that were never listed: they are
+# listed once, when the save is loaded (spn_244_whisper_list_seed) or at the January census, whichever comes first.
+spn_whisper_list_seed_effect = {
+	if = {
+		limit = { NOT = { exists = global_var:spn_whisper_list_seeded } }
+		set_global_variable = { name = spn_whisper_list_seeded value = yes }
+		every_county = {
+			limit = { has_variable = spn_menace_whisper }
+			if = {
+				limit = { NOT = { is_target_in_global_variable_list = { name = spn_whisper_counties target = this } } }
+				add_to_global_variable_list = { name = spn_whisper_counties target = this }
+			}
+		}
+	}
+}
+
+# NO SCOPE NEEDED. Called at the end of spn_trail_census_after_effect (zz_spn_241_trail_history_effects.txt), after its
+# own line is written.
+spn_census_244_effect = {
+	spn_whisper_list_seed_effect = yes # a save from before 2.44 that reaches January without being loaded since
+	# A whisper lives one year and nobody removes it when it runs out, so its entry is dropped here. Collected first:
+	# a list is not changed while it is being walked (the same two steps as spn_trail_census_before_effect).
+	every_in_global_list = {
+		variable = spn_whisper_counties
+		limit = { NOT = { has_variable = spn_menace_whisper } }
+		add_to_global_variable_list = { name = spn_whisper_prune_tmp target = this }
+	}
+	every_in_global_list = {
+		variable = spn_whisper_prune_tmp
+		remove_list_global_variable = { name = spn_whisper_counties target = this }
+	}
+	clear_global_variable_list = spn_whisper_prune_tmp
+	set_global_variable = { name = spn_tc_whispers value = 0 }
+	every_in_global_list = {
+		variable = spn_whisper_counties
+		change_global_variable = { name = spn_tc_whispers add = 1 }
+	}
+	spn_tc_init_effect = { NAME = spn_tc_rumours }
+	spn_tc_init_effect = { NAME = spn_tc_rumours_opened }
+	spn_tc_init_effect = { NAME = spn_tc_plague_hidden }
+	spn_tc_init_effect = { NAME = spn_tc_hooks }
+	spn_tc_init_effect = { NAME = spn_tc_hooks_ai }
+	spn_tc_init_effect = { NAME = spn_tc_slayer }
+	spn_tc_init_effect = { NAME = spn_tc_exp_noticed }
+	spn_tc_init_effect = { NAME = spn_tc_exp_talked }
+	spn_tc_init_effect = { NAME = spn_tc_exp_accused }
+	spn_hunters_rise_effect = yes # 2.44 round 7 (zz_spn_244_hunters_rise_effects.txt), before the counts below are printed
+	spn_tc_init_effect = { NAME = spn_tc_risen }
+	spn_tc_init_effect = { NAME = spn_tc_risen_bereaved }
+	spn_census_region_roll_effect = { R = europe }
+	spn_census_region_roll_effect = { R = anatolia }
+	spn_census_region_roll_effect = { R = mideast }
+	spn_census_region_roll_effect = { R = africa }
+	spn_census_region_roll_effect = { R = india }
+	spn_census_region_roll_effect = { R = steppe }
+	spn_census_region_roll_effect = { R = china }
+	spn_census_region_roll_effect = { R = japan }
+	spn_census_region_roll_effect = { R = korea }
+	spn_census_region_roll_effect = { R = seasia }
+	spn_census_region_roll_effect = { R = easia }
+	spn_census_region_roll_effect = { R = elsewhere }
+	set_global_variable = { name = spn_tc_near_now value = 0 } # 2.44 round 8: live trails with a hunter near (spn_trail_hunter_near)
+	every_in_global_list = {
+		variable = spn_menace_counties
+		limit = { has_county_modifier = spn_menace_modifier }
+		if = {
+			limit = { has_variable = spn_trail_hunter_near }
+			change_global_variable = { name = spn_tc_near_now add = 1 }
+		}
+		title_province ?= {
+			save_temporary_scope_as = spn_cr_province
+			spn_census_region_bump_effect = { PROVINCE = scope:spn_cr_province PREFIX = spn_tc_rt }
+		}
+	}
+	debug_log = spn_census_244_log
+}
+
+# ======================================================================================================================
+# HOOKS INTO VANILLA (WORK-ORDER-2.44 section 5, ranks 1 and 2; Thomas, 8 Dec: "the recommended set"). The activity
+# hooks are shaped like the moments (zz_spn_241_moment_effects.txt): a player only, never two flavour events close
+# together (spn_flavor_ready_trigger), and each one rests for years once seen. They run inside vanilla's own pulses,
+# so they only ever happen while the player is at the activity.
+# ======================================================================================================================
+
+# CHARACTER scope: the secret holder. CHARACTER learns his creature secret, if he has one CHARACTER does not know.
+spn_hook_reveal_kind_secret_effect = {
+	if = {
+		limit = { has_trait = supernatural_hybrid }
+		spn_hook_tell_check_effect = { TYPE = spn_secret_hybrid CHARACTER = $CHARACTER$ }
+		spn_give_knowledge_of_hybrid_secret = { CHARACTER = $CHARACTER$ }
+	}
+	else_if = {
+		limit = { has_trait = supernatural_vampire }
+		spn_hook_tell_check_effect = { TYPE = spn_secret_vampire CHARACTER = $CHARACTER$ }
+		spn_give_knowledge_of_vampire_secret = { CHARACTER = $CHARACTER$ }
+	}
+	else_if = {
+		limit = { has_trait = supernatural_werewolf }
+		spn_hook_tell_check_effect = { TYPE = spn_secret_werewolf CHARACTER = $CHARACTER$ }
+		spn_give_knowledge_of_lycan_secret = { CHARACTER = $CHARACTER$ }
+	}
+	# 2.44 second round: an AI has just learned a player's secret at a feast, a hunt, a tournament or a wake. The player is
+	# told, so that the AI joining in is a danger he can see and not a hidden one: Watched if he was there, Found Out if
+	# he was not (the killer named at a wake, the dead telling a mage).
+	if = {
+		limit = { exists = scope:spn_hook_tell }
+		$CHARACTER$ = { save_scope_as = spn_hook_seer }
+		if = {
+			limit = {
+				exists = scope:activity
+				involved_activity ?= scope:activity
+			}
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_hook_seen_toast
+				desc = spn_hook_seen_toast_desc
+				left_icon = scope:spn_hook_seer
+			}
+		}
+		else = {
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_hook_found_out_toast
+				desc = spn_hook_found_out_toast_desc
+				left_icon = scope:spn_hook_seer
+			}
+		}
+	}
+}
+
+# CHARACTER scope (the player at the activity). The activity is saved as scope:activity when vanilla's pulse did not.
+spn_hook_activity_scope_effect = {
+	if = {
+		limit = { NOT = { exists = scope:activity } }
+		involved_activity ?= { save_scope_as = activity }
+	}
+}
+
+# A vampire or hybrid at a feast or a wedding banquet. Somebody at the table to be thirsty for, or nothing happens.
+spn_hook_thirst_effect = {
+	spn_hook_activity_scope_effect = yes
+	scope:activity ?= {
+		random_attending_character = {
+			limit = {
+				NOT = { this = root }
+				is_alive = yes
+				is_adult = yes
+				is_ai = yes
+				is_imprisoned = no
+				spn_has_supernatural_trait = no
+				NOT = { has_trait = supernatural_hunter }
+				# 2.44 second round: an AI feeding at a player's table does not take the player's own family.
+				trigger_if = {
+					limit = { root = { is_ai = yes } }
+					NOT = { any_close_family_member = { is_ai = no } }
+					NOT = { any_spouse = { is_ai = no } }
+				}
+			}
+			save_scope_as = spn_hook_victim
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hook_victim }
+		# 2.44 second round: a hybrid has his own, Two Hungers.
+		if = {
+			limit = { has_trait = supernatural_hybrid }
+			trigger_event = spn_hook.0060
+		}
+		else = {
+			trigger_event = spn_hook.0001
+		}
+	}
+}
+
+# A hunter at a feast, a wedding or a tournament. A guest whose secret he does not know yet, or nothing happens.
+spn_hook_across_effect = {
+	spn_hook_activity_scope_effect = yes
+	scope:activity ?= {
+		random_attending_character = {
+			limit = {
+				NOT = { this = root }
+				is_alive = yes
+				spn_hook_kind_secret_unknown_trigger = { CHARACTER = root }
+			}
+			save_scope_as = spn_hook_creature
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hook_creature }
+		trigger_event = spn_hook.0010
+	}
+}
+
+# A creature at a tournament. Somebody watching is all it needs.
+spn_hook_strong_effect = {
+	spn_hook_activity_scope_effect = yes
+	scope:activity ?= {
+		random_attending_character = {
+			limit = {
+				NOT = { this = root }
+				is_alive = yes
+				is_adult = yes
+				is_ai = yes
+				spn_has_supernatural_trait = no
+			}
+			save_scope_as = spn_hook_witness
+		}
+	}
+	trigger_event = spn_hook.0030
+}
+
+# A vampire or hybrid at a tournament (Thomas, 9 Dec: "a vampire compelling a contestant to drop out"): one of the
+# contestants still in, through the mod's Compel (the price, the target's 60-day guard and three-year Wariness, and the
+# aftermath spn_compel.0001 in which someone close says they were not themselves), and vanilla's own way of putting a
+# contestant out (tournament_contest_knocked_out_effect). Only while at least four are still in, as vanilla's own
+# knock-out events require eight for the horse race. Falls back to A Friendly Contest when nobody can be compelled.
+spn_hook_tournament_creature_effect = {
+	spn_hook_activity_scope_effect = yes
+	if = {
+		limit = {
+			OR = {
+				has_trait = supernatural_vampire
+				has_trait = supernatural_hybrid
+			}
+			NOT = { has_character_flag = spn_hook_cd_compel }
+			spn_compel_can_pay_trigger = yes
+		}
+		scope:activity ?= {
+			if = {
+				limit = {
+					any_guest_subset_current_phase = {
+						name = qualified
+						count >= 4
+					}
+				}
+				random_guest_subset_current_phase = {
+					name = qualified
+					limit = {
+						NOT = { this = root }
+						exists = var:contest_aptitude
+						is_alive = yes
+						is_adult = yes
+						# 2.44 round 4 (Thomas, 9 Dec): an AI vampire may compel a player out of the contest; the player then has
+						# Not Yourself (spn_compel.0001) and its choices. A player vampire is offered AI contestants only.
+						OR = {
+							is_ai = yes
+							root = { is_ai = yes }
+						}
+						spn_has_supernatural_trait = no
+						NOT = { has_trait = supernatural_hunter }
+						# Compel Mortal's own guards (10_spn_interactions.txt): a valid target, and a mind not guarded (the Seal
+						# of Solomon, Master Defence, the Draught of a Clear Mind), nor compelled lately, nor Wary.
+						spn_is_valid_supernatural_target = yes
+						has_immunity_for_magic_domination = no
+						NOT = { has_character_flag = spn_compel_recent }
+						NOT = { has_character_modifier = spn_compel_wary_modifier }
+					}
+					save_scope_as = spn_hook_contestant
+				}
+			}
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hook_contestant }
+		trigger_event = spn_hook.0035
+	}
+	else_if = {
+		limit = { NOT = { has_character_flag = spn_hook_cd_strong } }
+		spn_hook_strong_effect = yes
+	}
+}
+
+# A hunter at a wake (Legends of the Dead). scope:deceased is the funeral's own (funeral.txt, on_weekly_pulse).
+spn_hook_body_effect = {
+	scope:deceased.killer ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				NOT = { this = root }
+				spn_hook_kind_secret_unknown_trigger = { CHARACTER = root }
+			}
+			save_scope_as = spn_hook_killer
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hook_killer }
+		trigger_event = spn_hook.0040
+	}
+}
+
+# THE PETITION (rank 2). CHARACTER scope: a player ruler holding court (Royal Court). A county of his realm with a
+# trail that is live, that he has not already been told about, and that nobody has petitioned him about: someone came
+# to court about it, and the next day he answers with the Hunt's existing answers (spn_hunt.0001, its petition text).
+spn_hook_petition_effect = {
+	random_realm_county = {
+		limit = { spn_hunt_petition_county_trigger = yes }
+		save_scope_as = spn_menace_county
+	}
+	if = {
+		limit = { exists = scope:spn_menace_county }
+		add_character_flag = { flag = spn_hook_cd_petition years = 1 }
+		scope:spn_menace_county = {
+			set_variable = { name = spn_menace_petitioned value = yes years = 5 }
+			# Told is told: the letter at the third death (spn_open_menace_trail_effect) goes to the county's holder,
+			# and he has heard it now.
+			if = {
+				limit = { holder ?= root }
+				set_variable = { name = spn_menace_notified value = yes years = 5 }
+			}
+		}
+		save_scope_value_as = { name = spn_hunt_petition value = yes }
+		# The day after: hold_court_event_selection is opening a vanilla petitioner's event at this moment.
+		trigger_event = { id = spn_hunt.0001 days = 1 }
+	}
+}
+
+# ======================================================================================================================
+# 2.44 SECOND ROUND (Thomas, 9 Dec: "Should we have them firing for the NPC AI people?", and two events for each kind).
+# Every hook now runs for AI characters too, at half a player's odds (spn_hook_roll_effect), and every option is weighed
+# by the chooser's traits (ai_chance). When an AI learns a player's secret through one, the player is told.
+# ======================================================================================================================
+
+# The roll. PLAYER and AI are percentages; EFFECT is the scripted effect run when it comes up.
+spn_hook_roll_effect = {
+	if = {
+		limit = { is_ai = no }
+		random = { chance = $PLAYER$ $EFFECT$ = yes }
+	}
+	else = {
+		random = { chance = $AI$ $EFFECT$ = yes }
+	}
+}
+
+# Every hook event's immediate: the two-month spacing between flavour events, and the census (spn_census_244_effect).
+spn_hook_fired_effect = {
+	spn_flavor_mark_effect = yes
+	spn_tc_bump_effect = { NAME = spn_tc_hooks }
+	if = {
+		limit = { is_ai = yes }
+		spn_tc_bump_effect = { NAME = spn_tc_hooks_ai }
+	}
+}
+
+# CHARACTER scope: the one whose secret it is. Read before the reveal (spn_hook_reveal_kind_secret_effect): an AI,
+# $CHARACTER$, is about to learn a player's secret of type $TYPE$ that it did not know.
+spn_hook_tell_check_effect = {
+	if = {
+		limit = {
+			is_ai = no
+			$CHARACTER$ = { is_ai = yes }
+			any_secret = {
+				secret_type = $TYPE$
+				NOT = { is_known_by = $CHARACTER$ }
+			}
+		}
+		save_temporary_scope_value_as = { name = spn_hook_tell value = yes }
+	}
+}
+
+# SECRET scope. Reveal it to $CHARACTER$; when he is an AI and the secret is a player's, the player is told.
+spn_hook_reveal_secret_to_effect = {
+	save_scope_as = spn_hook_secret
+	secret_owner ?= {
+		if = {
+			limit = {
+				is_ai = no
+				$CHARACTER$ = { is_ai = yes }
+			}
+			$CHARACTER$ = { save_scope_as = spn_hook_seer }
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_hook_seen_secret_toast
+				desc = spn_hook_seen_secret_toast_desc
+				left_icon = scope:spn_hook_seer
+			}
+		}
+	}
+	reveal_to = $CHARACTER$
+}
+
+# A Long Night of Feasting (spn_hook.0020), for spn_hook_roll_effect, which takes an effect. Like every hook event it is
+# an activity event, so its activity is made sure of first.
+spn_hook_wolf_wedding_effect = {
+	spn_hook_activity_scope_effect = yes
+	trigger_event = spn_hook.0020
+}
+
+# THE WOLF AMONG THE HOUNDS. A werewolf or hybrid on vanilla's Hunt. A guest along to see too much, if there is one.
+spn_hook_hounds_effect = {
+	spn_hook_activity_scope_effect = yes
+	scope:activity ?= {
+		random_attending_character = {
+			limit = {
+				NOT = { this = root }
+				is_alive = yes
+				is_adult = yes
+				is_ai = yes
+				spn_has_supernatural_trait = no
+			}
+			save_scope_as = spn_hook_witness
+		}
+	}
+	trigger_event = spn_hook.0050
+}
+
+# A SMALL WONDER. A mage of any path (spn_finished_practitioner_trigger) at a feast or a wedding, and a guest with enough
+# wine in them to ask.
+spn_hook_wonder_effect = {
+	spn_hook_activity_scope_effect = yes
+	scope:activity ?= {
+		random_attending_character = {
+			limit = {
+				NOT = { this = root }
+				is_alive = yes
+				is_adult = yes
+				is_ai = yes
+				is_imprisoned = no
+				NOR = {
+					has_trait = supernatural_hunter
+					is_witch_hunter = yes
+				}
+			}
+			save_scope_as = spn_hook_asker
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hook_asker }
+		trigger_event = spn_hook.0070
+	}
+}
+
+# THE DEAD HAVE WORDS. A necromancer or a true practitioner at a wake (Legends of the Dead; scope:deceased is the
+# funeral's own). Something to ask, or nothing happens: who killed them (his secret of this murder, or of what he is),
+# or what the dead knew about the family who came to mourn them (spn_hook_grave_secret_trigger).
+spn_hook_dead_words_effect = {
+	scope:deceased.killer ?= {
+		if = {
+			limit = {
+				is_alive = yes
+				NOT = { this = root }
+				spn_hook_killer_has_words_trigger = yes
+			}
+			save_scope_as = spn_hook_killer
+		}
+	}
+	if = {
+		limit = {
+			OR = {
+				exists = scope:spn_hook_killer
+				spn_hook_grave_secret_trigger = yes
+			}
+		}
+		trigger_event = spn_hook.0080
+	}
+}
+
+# THE SLAYER'S LEGEND (Thomas, 9 Dec). Paid in It Is Done (spn_hunt.0205) on "Finish it", so root is the hunter and
+# vanilla's great deed names him its founder (legend_seed_great_deed_region_effect, founder = root; Legends of the
+# Dead). scope:spn_slayer_province is where the Hunt ran: the narrowest named region that holds it, as vanilla's own
+# great deeds use (Britannia, Italia).
+spn_244_slayer_legend_effect = {
+	if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_west_britannia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_west_britannia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_west_iberia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_west_iberia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_west_francia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_west_francia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_west_germania } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_west_germania } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_south_italy } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_south_italy } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_minor } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_minor } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_south_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_south_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_north } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_north } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_europe } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_europe } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_middle_east_jerusalem } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_middle_east_jerusalem } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_middle_east_arabia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_middle_east_arabia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_mesopotamia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_mesopotamia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_middle_east_persia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_middle_east_persia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_middle_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_middle_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_africa_north } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_africa_north } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_africa_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_africa_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_africa_west } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_africa_west } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_africa_sahara } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_africa_sahara } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_africa } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_africa } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_india_bengal } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_india_bengal } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_india_deccan } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_india_deccan } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_india_rajastan } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_india_rajastan } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_india } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_india } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_steppe_tarim } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_steppe_tarim } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_steppe_west } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_steppe_west } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_steppe_central } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_steppe_central } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_steppe_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_steppe_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_steppe } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_steppe } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_transoxiana } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_transoxiana } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_khorasan } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_khorasan } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_tibet } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_tibet } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_burma } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_burma } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_japan } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_japan } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_korea } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_korea } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_china } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_china } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_southeast } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_southeast } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia_east } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia_east } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_siberia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_siberia } }
+	else_if = { limit = { scope:spn_slayer_province = { geographical_region = world_asia } } legend_seed_great_deed_region_effect = { REGION = geographical_region:world_asia } }
+}
+
+# A KNOWN CREATURE ON THE THRONE (the modifiers and the reasoning: common/modifiers/zz_spn_244_modifiers.txt). CHARACTER
+# scope: a ruler holding a county or more, with a known creature trait, once a year. Each year's state replaces last
+# year's. Two years on each modifier: the yearly pulse falls on a random day, so one year could lapse before the next run.
+# A player is told once when each of the two costs begins (the flags), and again only after he has left it and come back.
+spn_244_known_ruler_effect = {
+	remove_character_modifier = spn_known_tyrant_modifier
+	remove_character_modifier = spn_known_feared_tyrant_modifier
+	remove_character_modifier = spn_known_blind_eye_modifier
+	if = {
+		limit = {
+			tyranny >= 50
+			dread < 50
+		}
+		add_character_modifier = { modifier = spn_known_tyrant_modifier years = 2 }
+		remove_character_flag = spn_kr_whispers_told
+		remove_character_flag = spn_kr_blind_told
+		if = {
+			limit = {
+				is_ai = no
+				NOT = { has_character_flag = spn_kr_torches_told }
+			}
+			add_character_flag = spn_kr_torches_told
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_known_tyrant_toast
+				desc = spn_known_tyrant_toast_desc
+				left_icon = root
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			tyranny >= 50
+			has_legitimacy = yes
+		}
+		add_character_modifier = { modifier = spn_known_feared_tyrant_modifier years = 2 }
+		remove_character_flag = spn_kr_torches_told
+		remove_character_flag = spn_kr_blind_told
+		if = {
+			limit = {
+				is_ai = no
+				NOT = { has_character_flag = spn_kr_whispers_told }
+			}
+			add_character_flag = spn_kr_whispers_told
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_known_feared_tyrant_toast
+				desc = spn_known_feared_tyrant_toast_desc
+				left_icon = root
+			}
+		}
+	}
+	else = {
+		remove_character_flag = spn_kr_torches_told
+		remove_character_flag = spn_kr_whispers_told
+		if = {
+			limit = {
+				tyranny < 10
+				has_legitimacy = yes
+				exists = primary_title
+				primary_title.title_held_years >= 20
+			}
+			add_character_modifier = { modifier = spn_known_blind_eye_modifier years = 2 }
+			# 2.44 round 4: the good news is told once too (Thomas: "what if I'm a great ruler?").
+			if = {
+				limit = {
+					is_ai = no
+					NOT = { has_character_flag = spn_kr_blind_told }
+				}
+				add_character_flag = spn_kr_blind_told
+				send_interface_toast = {
+					type = event_toast_effect_good
+					title = spn_known_blind_eye_toast
+					desc = spn_known_blind_eye_toast_desc
+					left_icon = root
+				}
+			}
+		}
+		else = {
+			remove_character_flag = spn_kr_blind_told
+		}
+	}
+}
+
+# The price of the mage's options in the hook events: Power Saturation for a Mage or a Warlock (spend_standard_ps_effect,
+# which takes it from the right pool), and for a True Witch, who has none to spend, a little of herself.
+spn_hook_mage_price_effect = {
+	if = {
+		limit = { can_spend_standard_ps_trigger = yes }
+		spend_standard_ps_effect = yes
+	}
+	else = {
+		add_stress = minor_stress_impact_gain
+	}
+}
+
+# THE PRICE (round 4; Thomas, 9 Dec: "if there's an option that results in you losing your arm, that's more preferable
+# than die or live, die or live"). The embrace chains inherited from Vampirism and Lycanthropy rolled 75 to live and 25
+# to die on every answer. Now only the reckless answers can kill; the others cost something. CHARACTER scope: the player.
+spn_embrace_price_effect = {
+	increase_wounds_no_death_effect = { REASON = fight }
+	add_stress = medium_stress_impact_gain
+}
+# The reckless answers' middle band: something that does not grow back, or a bad wound if he has lost all three already.
+spn_embrace_maimed_effect = {
+	random_list = {
+		30 = {
+			trigger = { NOT = { has_trait = one_eyed } }
+			add_trait = one_eyed
+		}
+		30 = {
+			trigger = { NOT = { has_trait = disfigured } }
+			add_trait = disfigured
+		}
+		20 = {
+			trigger = { NOT = { has_trait = one_legged } }
+			add_trait = one_legged
+		}
+		20 = {
+			increase_wounds_no_death_effect = { REASON = fight }
+		}
+	}
+	add_stress = medium_stress_impact_gain
+}
+
+# ======================================================================================================================
+# THE EXPOSURE LADDER (round 4). CHARACTER scope: a creature long past a mortal's years who still keeps the secret
+# (spn_supernatural_secret_check, once a year). Before 2.44 he rolled 3% a year for Secret Exposed (spn_secrets.1001),
+# which had one answer. Now:
+#   1. NOTICED (6% a year). No event. One person near him starts counting the years: vanilla's suspicion opinion,
+#      which fades, and a one-line notice naming who.
+#   2. TALKED ABOUT (8% a year after that). A ruler gets They Have Started Counting: the 2.41 event The Doge Who Does
+#      Not Age (spn_silk.0001), which was a republic's and is now any ruler's, with its three answers. Someone who rules
+#      nothing is noticed by a second person instead.
+#   3. ACCUSED (10% a year after that). Secret Exposed, which now has answers: face it, buy the accuser, or (a vampire
+#      or hybrid) make the accuser forget.
+# About as many years from first notice to exposure as before, for one who does nothing. Each answer that deals with the
+# talk rests the ladder for years (spn_doge_talk_cooldown, the Doge event's own flag, so a merchant prince's two roads
+# to that event share one rest).
+# ======================================================================================================================
+spn_exposure_ladder_effect = {
+	if = {
+		limit = { NOT = { has_character_flag = spn_doge_talk_cooldown } }
+		if = {
+			limit = { NOT = { has_character_flag = spn_exposure_noticed } }
+			random = {
+				chance = 6
+				add_character_flag = spn_exposure_noticed
+				spn_tc_bump_effect = { NAME = spn_tc_exp_noticed }
+				spn_exposure_someone_counts_effect = yes
+			}
+		}
+		else_if = {
+			limit = { NOT = { has_character_flag = spn_exposure_talked } }
+			random = {
+				chance = 8
+				add_character_flag = spn_exposure_talked
+				spn_tc_bump_effect = { NAME = spn_tc_exp_talked }
+				if = {
+					limit = { is_ruler = yes }
+					trigger_event = { id = spn_silk.0001 days = { 10 60 } }
+				}
+				else = {
+					spn_exposure_someone_counts_effect = yes
+				}
+			}
+		}
+		else = {
+			random = {
+				chance = 10
+				spn_tc_bump_effect = { NAME = spn_tc_exp_accused }
+				save_scope_value_as = { name = spn_exposure_ladder value = yes }
+				trigger_event = spn_secrets.1001
+			}
+		}
+	}
+}
+# CHARACTER scope: the creature. Someone who sees him often and does not know what he is starts to wonder: the wary and
+# the devout first. A player is told who.
+spn_exposure_someone_counts_effect = {
+	if = {
+		limit = {
+			is_ruler = yes
+			any_courtier = { spn_exposure_can_count_trigger = yes }
+		}
+		random_courtier = {
+			limit = { spn_exposure_can_count_trigger = yes }
+			weight = {
+				base = 10
+				modifier = { add = 20 has_trait = paranoid }
+				modifier = { add = 15 has_trait = zealous }
+				modifier = { add = 10 has_trait = diligent }
+				modifier = { add = 10 is_councillor = yes }
+			}
+			save_scope_as = spn_exposure_counter
+		}
+	}
+	else_if = {
+		limit = {
+			is_ruler = no
+			court_owner ?= { spn_exposure_can_count_trigger = yes }
+		}
+		court_owner = { save_scope_as = spn_exposure_counter }
+	}
+	if = {
+		limit = { exists = scope:spn_exposure_counter }
+		scope:spn_exposure_counter = {
+			add_opinion = {
+				target = root
+				modifier = suspicion_opinion
+				opinion = -10
+			}
+		}
+		if = {
+			limit = { is_ai = no }
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_exposure_counts_toast
+				desc = spn_exposure_counts_toast_desc
+				left_icon = scope:spn_exposure_counter
+			}
+		}
+	}
+}
+
+# The Peddler's bad vial (spn_embrace.0001): weeks of sickness where it used to be death three times in four.
+spn_embrace_sick_effect = {
+	if = {
+		limit = { NOT = { has_trait = ill } }
+		add_trait = ill
+	}
+	add_stress = medium_stress_impact_gain
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# Round 5 (Thomas, 9 Dec: "what if they've been made to forget multiple times? ... That way you can't compel
+# somebody forever"). MAKING THEM FORGET WEARS THIN. The two places a vampire answers the exposure ladder by
+# taking the memory (They Have Started Counting, spn_silk.0001.a; the accusation, spn_secrets.1001.c) go through
+# here. The first time it holds. The second time it holds, he is told before he chooses that a second gap will be
+# noticed, and Too Many Gaps (spn_secrets.1002) follows. From then on it holds one time in four. The option says
+# in words that it will probably not hold and what happens then; the number is not shown and the roll is unseen
+# (Thomas's 2.41 rule for these events: outcomes are not telegraphed), and a notice tells a player how it went.
+# Gold still works every time: it buys silence, and nobody has to forget anything.
+# Root = the creature. $AMOUNT$ = the vampirism it costs, $YEARS$ = how long the ladder rests when it holds,
+# $FAIL$ = the effect that runs when it does not, $FAIL_TT$ = the line that says so, $FAIL_TOAST$ = the notice's text.
+# ----------------------------------------------------------------------------------------------------------
+spn_exposure_forget_effect = {
+	spn_compel_pay_amount_effect = { AMOUNT = $AMOUNT$ }
+	if = {
+		limit = { has_character_flag = spn_exposure_forget_worn }
+		custom_tooltip = spn_exposure_forget_worn_tt
+		custom_tooltip = $FAIL_TT$
+		hidden_effect = {
+			random_list = {
+				25 = {
+					spn_exposure_forget_holds_effect = { YEARS = $YEARS$ }
+					if = {
+						limit = { is_ai = no }
+						send_interface_toast = {
+							type = event_toast_effect_good
+							title = spn_exposure_held_toast
+							desc = spn_exposure_held_toast_desc
+						}
+					}
+				}
+				75 = {
+					$FAIL$ = yes
+					if = {
+						limit = { is_ai = no }
+						send_interface_toast = {
+							type = event_toast_effect_bad
+							title = spn_exposure_written_toast
+							desc = $FAIL_TOAST$
+						}
+					}
+				}
+			}
+		}
+	}
+	else = {
+		spn_exposure_forget_holds_effect = { YEARS = $YEARS$ }
+		if = {
+			limit = { has_character_flag = spn_exposure_forgot_once }
+			custom_tooltip = spn_exposure_forget_second_tt
+			hidden_effect = {
+				add_character_flag = spn_exposure_forget_worn
+				trigger_event = { id = spn_secrets.1002 days = { 20 60 } }
+			}
+		}
+		else = {
+			hidden_effect = { add_character_flag = spn_exposure_forgot_once }
+		}
+	}
+}
+# It holds: the ladder rests, and they no longer remember counting, so it steps back a rung.
+spn_exposure_forget_holds_effect = {
+	add_character_flag = { flag = spn_doge_talk_cooldown years = $YEARS$ }
+	remove_character_flag = spn_exposure_talked
+}
+# It does not hold, at They Have Started Counting: the talk goes on, as if he had let them talk (spn_silk.0001.c).
+spn_exposure_forget_talk_goes_on_effect = {
+	capital_county ?= { add_county_modifier = { modifier = spn_doge_rumours_modifier years = 10 } }
+	add_stress = minor_stress_impact_gain
+	add_character_flag = { flag = spn_doge_talk_cooldown years = 10 }
+}
+# The accusation is made (spn_secrets.1001). Root = the creature. One body for "let them say it" and for a forgetting
+# that did not hold, so the two can never come apart.
+spn_exposure_said_aloud_effect = {
+	if = {
+		limit = {
+			any_secret = {
+				OR = {
+					secret_type = spn_secret_vampire
+					secret_type = spn_secret_werewolf
+					secret_type = spn_secret_hybrid
+					secret_type = spn_secret_hunter
+				}
+			}
+		}
+		random_secret = {
+			limit = {
+				OR = {
+					secret_type = spn_secret_vampire
+					secret_type = spn_secret_werewolf
+					secret_type = spn_secret_hybrid
+					secret_type = spn_secret_hunter
+				}
+			}
+			save_scope_as = secret
+		}
+		secret_exposed_owner_effects_effect = { SECRET = scope:secret POV = root }
+		secret_exposed_owner_opinion_effects_effect = yes
+	}
+}

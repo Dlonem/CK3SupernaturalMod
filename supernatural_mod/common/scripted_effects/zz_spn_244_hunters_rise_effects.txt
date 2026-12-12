@@ -1,0 +1,370 @@
+﻿# Supernatural 2.44 round 7 -- HUNTERS WHERE THE CREATURES ARE.
+#
+# Thomas, 10 Dec 2026, after the observer run (Ireland: 38 creatures and no hunter; the nearest one in the Valois): "family
+# of someone the creature killed. Think the Winchesters... more feeding leads to a bigger trail, which leads to... one or the
+# other at a time... either more hunters in that place or the quicker that they try to track it down... within reason."
+#
+# Until 2.44 a hunter came only from the yearly random roll, anywhere in the world (spn_trait_dist.0001), so hunters stood
+# where chance had put them while creatures multiplied where they lived. Now a trail answers back in one of two ways:
+#   - a hunter is near it (spn_243_hunter_funnel marks spn_trail_hunter_near; since 11 Dec only one who could ride at it, and
+#     for three years at most): the bigger the trail, the sooner he sets out
+#     (spn_hunter_road_chance_value) and the better his odds on the Hunt (spn_hunt_success_chance_value, "It keeps feeding
+#     here");
+#   - nobody is near it, or he has held it three years: each January someone local may take up the hunt, a victim's family
+#     first. This file.
+# The new hunter then walks the road every hunter walks: a camp (spn_hunter_take_to_the_road_pulse), a lord's summons,
+# the Hunt. Within reason: a creature trail fed on at least twice, (incidents - 1) x 6 percent a year, +10 where a victim's
+# family is waiting, at most 40; once per county in twenty years; at most two in the world in one January; only someone
+# who can act on it (free to take the road, or a count who can host the Hunt); never a player, nor anyone close to one,
+# nor the culprit's own family. Only an AI's kill puts a family on the list: a player's goes to spn_hunt.0140 first.
+
+# ROOT = the victim, still alive (spn_bereaved_on_death, zz_spn_244_bereaved_on_actions.txt); scope:killer set. COUNTY =
+# the county it happened in. An AI's kill counts at once. So does a player's kill the county has already read as a creature's:
+# a feed writes its mark before the death (spn_menace_marked_recently), and there is no What They Will Find to wait for. Any
+# other player kill waits for that event (spn_body_pending, set by spn_body_after_the_kill_effect): the family goes on a
+# pending list, and only a body the county reads as a creature's (spn_body_own_it_effect: owned, or a cover-up that failed)
+# makes them bereaved (spn_bereaved_promote_effect). Covering it up, paying it away or blaming someone leaves no family behind.
+spn_bereaved_register_effect = {
+	if = {
+		limit = { scope:killer = { spn_hunt_is_creature_trigger = yes } }
+		$COUNTY$ = { save_temporary_scope_as = spn_bv_county }
+		root = { save_temporary_scope_as = spn_bv_victim }
+		if = {
+			limit = {
+				scope:killer = {
+					OR = {
+						is_ai = yes
+						AND = {
+							has_character_flag = spn_menace_marked_recently
+							NOT = { has_character_flag = spn_body_pending }
+						}
+					}
+				}
+			}
+			every_close_family_member = {
+				limit = { spn_bereaved_can_register_trigger = yes }
+				spn_bereaved_mark_one_effect = { KILLER = scope:killer PROMOTED = no }
+			}
+			every_spouse = {
+				limit = { spn_bereaved_can_register_trigger = yes }
+				spn_bereaved_mark_one_effect = { KILLER = scope:killer PROMOTED = no }
+			}
+		}
+		else = {
+			# What has run out here goes first, so the list stays short in a county that never gets a trail.
+			$COUNTY$ = {
+				save_temporary_scope_as = spn_bp_county
+				spn_bereaved_prune_pending_effect = yes
+			}
+			every_close_family_member = {
+				limit = { spn_bereaved_can_register_trigger = yes }
+				spn_bereaved_mark_pending_effect = yes
+			}
+			every_spouse = {
+				limit = { spn_bereaved_can_register_trigger = yes }
+				spn_bereaved_mark_pending_effect = yes
+			}
+		}
+	}
+}
+
+# CHARACTER scope (one of the family); scope:spn_bv_county and scope:spn_bv_victim set; KILLER = the creature; PROMOTED = yes
+# when called from spn_bereaved_promote_effect. Bereaved for
+# fifteen years, and on the county's list while it has a trail. A player is offered the hunt (spn_bereaved.0001,
+# zz_spn_244_bereaved_events.txt), and so is the heir of a player who was the one killed: he will be the player when it
+# arrives. Only for them are the victim and the kind kept.
+spn_bereaved_mark_one_effect = {
+	if = {
+		limit = { NOT = { has_character_flag = spn_bereaved_offered } } # an offer on its way names this killer: keep it
+		set_variable = { name = spn_bereaved_by value = $KILLER$ years = 15 }
+	}
+	if = {
+		limit = {
+			NOT = { has_character_flag = spn_bereaved_offered }
+			spn_bereaved_onboarding_trigger = yes
+			OR = {
+				is_ai = no
+				AND = {
+					exists = scope:spn_bv_victim
+					scope:spn_bv_victim = { is_ai = no }
+					scope:spn_bv_victim.player_heir ?= this
+				}
+			}
+		}
+		add_character_flag = { flag = spn_bereaved_offered days = 30 } # one offer, however many die in the same days
+		set_variable = { name = spn_bereaved_victim value = scope:spn_bv_victim years = 15 }
+		$KILLER$ = { save_temporary_scope_as = spn_bv_killer_now }
+		# What the body looked like: the kind the kill site banked (spn_body_bind_effect) when there is one, else the killer.
+		if = {
+			limit = {
+				always = $PROMOTED$ # the kill site's banked kind (30 days) belongs to the kill What They Will Find was about
+				scope:spn_bv_killer_now.var:spn_body_kind ?= flag:demon
+			}
+			set_variable = { name = spn_bereaved_kind value = flag:demon years = 15 }
+		}
+		else_if = {
+			limit = {
+				always = $PROMOTED$
+				scope:spn_bv_killer_now.var:spn_body_kind ?= flag:werewolf
+			}
+			set_variable = { name = spn_bereaved_kind value = flag:werewolf years = 15 }
+		}
+		else_if = {
+			limit = {
+				always = $PROMOTED$
+				scope:spn_bv_killer_now.var:spn_body_kind ?= flag:vampire
+			}
+			set_variable = { name = spn_bereaved_kind value = flag:vampire years = 15 }
+		}
+		else_if = {
+			limit = { scope:spn_bv_killer_now = { is_a_demon_trigger = yes } }
+			set_variable = { name = spn_bereaved_kind value = flag:demon years = 15 }
+		}
+		else_if = {
+			limit = {
+				scope:spn_bv_killer_now = {
+					OR = {
+						has_trait = supernatural_werewolf
+						AND = {
+							has_trait = supernatural_hybrid
+							is_shapeshifted_trigger = yes
+						}
+					}
+				}
+			}
+			set_variable = { name = spn_bereaved_kind value = flag:werewolf years = 15 }
+		}
+		else = {
+			set_variable = { name = spn_bereaved_kind value = flag:vampire years = 15 }
+		}
+		trigger_event = { id = spn_bereaved.0001 days = { 3 10 } }
+	}
+	save_temporary_scope_as = spn_bv_one
+	scope:spn_bv_county = {
+		if = {
+			limit = {
+				has_county_modifier = spn_menace_modifier
+				NOT = { is_target_in_variable_list = { name = spn_bereaved_here target = scope:spn_bv_one } }
+			}
+			add_to_variable_list = { name = spn_bereaved_here target = scope:spn_bv_one }
+		}
+	}
+}
+
+# CHARACTER scope (one of the family of a player's victim); scope:killer, scope:spn_bv_county and scope:spn_bv_victim set.
+spn_bereaved_mark_pending_effect = {
+	set_variable = { name = spn_bereaved_pending value = scope:killer days = 60 }
+	set_variable = { name = spn_bereaved_pending_victim value = scope:spn_bv_victim days = 60 }
+	save_temporary_scope_as = spn_bv_one
+	scope:spn_bv_county = {
+		if = {
+			limit = { NOT = { is_target_in_variable_list = { name = spn_bereaved_pending_here target = scope:spn_bv_one } } }
+			add_to_variable_list = { name = spn_bereaved_pending_here target = scope:spn_bv_one }
+		}
+	}
+}
+
+# Called at the end of spn_body_own_it_effect (zz_spn_consequence_effects.txt): the county has read a player's kill as a
+# creature's. scope:spn_body_county and scope:spn_body_actor set, and scope:spn_body_victim when the kill came through the
+# death hook (zz_spn_menace_on_actions.txt). Only THIS victim's family is promoted: an earlier kill in the same county that
+# was covered up stays covered up. Promoted names leave the pending list.
+spn_bereaved_promote_effect = {
+	scope:spn_body_county ?= {
+		save_temporary_scope_as = spn_bv_county
+		if = {
+			limit = { has_variable_list = spn_bereaved_pending_here }
+			every_in_list = {
+				variable = spn_bereaved_pending_here
+				limit = {
+					is_alive = yes
+					exists = scope:spn_body_victim # only a kill the death hook sent here names its victim
+					trigger_if = { # the dead hold no variables
+						limit = { is_alive = yes }
+						var:spn_bereaved_pending ?= scope:spn_body_actor
+						var:spn_bereaved_pending_victim ?= scope:spn_body_victim
+					}
+				}
+				save_temporary_scope_as = spn_bv_one_promoted
+				scope:spn_bv_county = { add_to_variable_list = { name = spn_bp_gone target = scope:spn_bv_one_promoted } }
+				if = {
+					limit = { exists = var:spn_bereaved_pending_victim }
+					var:spn_bereaved_pending_victim = { save_temporary_scope_as = spn_bv_victim }
+				}
+				remove_variable = spn_bereaved_pending
+				if = { limit = { has_variable = spn_bereaved_pending_victim } remove_variable = spn_bereaved_pending_victim }
+				spn_bereaved_mark_one_effect = { KILLER = scope:spn_body_actor PROMOTED = yes }
+			}
+			if = {
+				limit = { has_variable_list = spn_bp_gone }
+				every_in_list = {
+					variable = spn_bp_gone
+					save_temporary_scope_as = spn_bp_one
+					scope:spn_bv_county = { remove_list_variable = { name = spn_bereaved_pending_here target = scope:spn_bp_one } }
+				}
+				clear_variable_list = spn_bp_gone
+			}
+		}
+	}
+}
+
+# NO SCOPE NEEDED. Each January, from spn_census_244_effect.
+spn_hunters_rise_effect = {
+	set_global_variable = { name = spn_hr_this_year value = 0 }
+	every_in_global_list = {
+		variable = spn_menace_counties
+		limit = {
+			OR = {
+				has_variable_list = spn_bereaved_here
+				has_variable_list = spn_bereaved_pending_here
+			}
+		}
+		spn_bereaved_prune_effect = yes
+	}
+	every_in_global_list = {
+		variable = spn_menace_counties
+		limit = { spn_trail_hunter_may_rise_trigger = yes }
+		if = {
+			limit = { global_var:spn_hr_this_year < 2 }
+			# Saved scopes last the whole census, so the last county's riser is cleared first.
+			if = { limit = { exists = scope:spn_hr_riser } clear_saved_scope = spn_hr_riser }
+			var:spn_menace_culprit = { save_temporary_scope_as = spn_hr_culprit }
+			title_province = { save_temporary_scope_as = spn_hr_province }
+			random = {
+				chance = spn_hunter_rise_chance_value
+				spn_hunter_rise_in_county_effect = yes
+			}
+		}
+	}
+	remove_global_variable = spn_hr_this_year
+}
+
+# COUNTY scope. The dead, and those whose fifteen years have passed, leave the county's list. Collected first: a list is
+# not changed while it is being walked.
+spn_bereaved_prune_effect = {
+	save_temporary_scope_as = spn_bp_county
+	if = {
+		limit = { has_variable_list = spn_bereaved_here }
+		spn_bereaved_prune_here_effect = yes
+	}
+	spn_bereaved_prune_pending_effect = yes
+}
+
+# COUNTY scope; scope:spn_bp_county set.
+spn_bereaved_prune_here_effect = {
+	every_in_list = {
+		variable = spn_bereaved_here
+		limit = {
+			OR = {
+				is_alive = no
+				trigger_if = { # the dead hold no variables
+					limit = { is_alive = yes }
+					NOT = { has_variable = spn_bereaved_by }
+				}
+			}
+		}
+		save_temporary_scope_as = spn_bp_one
+		scope:spn_bp_county = { add_to_variable_list = { name = spn_bp_gone target = scope:spn_bp_one } }
+	}
+	if = {
+		limit = { has_variable_list = spn_bp_gone }
+		every_in_list = {
+			variable = spn_bp_gone
+			save_temporary_scope_as = spn_bp_one
+			scope:spn_bp_county = { remove_list_variable = { name = spn_bereaved_here target = scope:spn_bp_one } }
+		}
+		clear_variable_list = spn_bp_gone
+	}
+}
+
+# COUNTY scope; scope:spn_bp_county set. A player's victim's family whose sixty days ran out without the body being found.
+spn_bereaved_prune_pending_effect = {
+	if = {
+		limit = { has_variable_list = spn_bereaved_pending_here }
+		every_in_list = {
+			variable = spn_bereaved_pending_here
+			limit = {
+				OR = {
+					is_alive = no
+					trigger_if = {
+						limit = { is_alive = yes }
+						NOT = { has_variable = spn_bereaved_pending }
+					}
+				}
+			}
+			save_temporary_scope_as = spn_bp_one
+			scope:spn_bp_county = { add_to_variable_list = { name = spn_bp_gone target = scope:spn_bp_one } }
+		}
+		if = {
+			limit = { has_variable_list = spn_bp_gone }
+			every_in_list = {
+				variable = spn_bp_gone
+				save_temporary_scope_as = spn_bp_one
+				scope:spn_bp_county = { remove_list_variable = { name = spn_bereaved_pending_here target = scope:spn_bp_one } }
+			}
+			clear_variable_list = spn_bp_gone
+		}
+	}
+}
+
+# COUNTY scope (a trail that passed spn_trail_hunter_may_rise_trigger and its roll); scope:spn_hr_culprit and
+# scope:spn_hr_province set. A victim's family first, then a courtier or guest of the county's holder who lives within a
+# hunt's reach of it.
+spn_hunter_rise_in_county_effect = {
+	if = {
+		limit = { has_variable_list = spn_bereaved_here }
+		random_in_list = {
+			variable = spn_bereaved_here
+			limit = {
+				spn_hunter_rise_candidate_trigger = yes
+				trigger_if = {
+					limit = { is_alive = yes }
+					has_variable = spn_bereaved_by
+				}
+			}
+			weight = {
+				base = 10
+				modifier = { add = 20 var:spn_bereaved_by ?= scope:spn_hr_culprit } # it was this one
+				modifier = { add = 10 prowess >= 12 }
+				modifier = { add = 10 has_trait = vengeful }
+				modifier = { add = 10 has_trait = brave }
+				modifier = { add = 5 has_trait = wrathful }
+				modifier = { factor = 0.3 has_trait = craven }
+			}
+			save_scope_as = spn_hr_riser
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hr_riser }
+		scope:spn_hr_riser = { set_variable = { name = spn_initiate_xp value = 30 days = 1 } }
+		spn_tc_bump_effect = { NAME = spn_tc_risen_bereaved }
+	}
+	else = {
+		holder ?= {
+			random_courtier_or_guest = {
+				limit = { spn_hunter_rise_candidate_trigger = yes }
+				weight = {
+					base = 10
+					modifier = { add = 10 prowess >= 12 }
+					modifier = { add = 10 has_trait = brave }
+					modifier = { add = 5 has_trait = zealous }
+					modifier = { add = 5 has_trait = diligent }
+					modifier = { add = 5 has_trait = vengeful }
+					modifier = { factor = 0.3 has_trait = craven }
+				}
+				save_scope_as = spn_hr_riser
+			}
+		}
+		if = {
+			limit = { exists = scope:spn_hr_riser }
+			scope:spn_hr_riser = { set_variable = { name = spn_initiate_xp value = 20 days = 1 } }
+		}
+	}
+	if = {
+		limit = { exists = scope:spn_hr_riser }
+		# spn_initiate.3001 adds the trait, the banked Monster Hunting (20 is what the road asks for) and a hunter's secret.
+		scope:spn_hr_riser = { trigger_event = spn_initiate.3001 }
+		set_variable = { name = spn_hunter_rose_here value = yes years = 20 }
+		change_global_variable = { name = spn_hr_this_year add = 1 }
+		spn_tc_bump_effect = { NAME = spn_tc_risen }
+	}
+}

@@ -6,10 +6,30 @@
 spn_hunter_road_xp_value = 20
 
 # Each year, the chance an eligible hunter goes.
-spn_hunter_road_chance_value = 35 # 2.43: was 20 (3 hunters took the road in 71 years)
+spn_hunter_road_chance_value = {
+	value = 35 # 2.43: was 20 (3 hunters took the road in 71 years)
+	# 2.44 round 7 (Thomas, 10 Dec: "the quicker that they try to track it down"): a trail within his reach that has been fed
+	# on four times or more draws him out sooner. Root = the hunter (spn_hunter_take_to_the_road_pulse).
+	if = {
+		limit = {
+			exists = location
+			any_in_global_list = {
+				variable = spn_menace_counties
+				spn_trailsman_trail_is_warm_trigger = yes
+				trigger_if = {
+					limit = { has_variable = spn_menace_count }
+					var:spn_menace_count >= 4
+				}
+				trigger_else = { always = no }
+				title_province ?= { squared_distance = { target = root.location value <= squared_distance_large } }
+			}
+		}
+		add = 15
+	}
+}
 
-# How many hunter camps the world can carry: one for every two live trails (read from the census, which runs each
-# January), never fewer than 2 or more than 8. Only camps made here are counted.
+# How many hunter camps the world can carry: one for every live trail (read from the census, which runs each January;
+# one for every two until 2.44 round 8), never fewer than 2 or more than 8. Only camps made here are counted.
 # CHARACTER scope (a hunter). The most track a quarry may have before an AI hunter leaves it alone
 # (supernatural_hunt.txt, ai_will_select_province).
 spn_hunt_ai_overmatch_value = {
@@ -28,7 +48,10 @@ spn_hunter_camp_cap_value = {
 	if = {
 		limit = { exists = global_var:spn_tc_live }
 		add = global_var:spn_tc_live
-		multiply = 0.5
+		# 2.44 round 8: was 0.5. Until round 7 the census counted merchant families' titles as trails (the 10 Dec save: 16
+		# for 7 real ones), so the cap that was played was about one camp per real trail. Kept there: at 0.5 the fixed
+		# count gave a cap of 3 against 4 camps already standing, and no hunter could take the road (observer run, 1163).
+		multiply = 1
 	}
 	round = yes
 	min = 2

@@ -8,6 +8,16 @@ Newest first. Notes for 2.29 and earlier are on the Workshop's
 
 ---
 
+## 2.44: Whispers at Court
+
+Hunters can Ask Around to turn talk of a creature into a trail, with alerts when a trail or talk is in reach. Creatures, hunters and mages get their own moments at feasts, weddings, tournaments, funerals and hunts, and so does the AI. When you are the hunter or the hunted, the fight at the door is now a duel, fought blow by blow, and someone at your court may bring you word when a hunter is closing in. AI vampires turn the ones they love, their companions and the dying rather than whole families, and seldom choose anyone past sixty unless they are a friend or lover; werewolf packs still run in families. Where a creature keeps feeding and no hunter is near, someone local, often a victim's family, may take up the hunt, and if a creature or demon takes your own family, so can you. The early game is quieter: strangers in the night and the Hermetic Order leave your first five years alone, the Order notices you before it calls, and night encounters can cost a wound instead of your life. An unaging creature is now noticed, talked about and accused in steps, and can answer the talk and the accusation. A known creature's legitimacy follows how they rule. Werewolves resist plague only half the time, and a pack speeds every lifestyle up to +20%. New game rules: Vampire Pregnancy, Magic Paths and The Fight at the Door. The mod now needs about 2,300 fewer of the game's 8,192 modifier slots; running out of them caused the "Modifier definitions are full" error on large mod lists. Updated for CK3 1.21.1.
+
+Needs CK3 1.21.1. Silk & Silver is not required. Back up running saves before updating. Russian translation by Adrian; 2.42 and 2.43 are now translated too (thanks, LOM), and the 2.44 lines are in English until the next update.
+
+Questions about the mod? Read the wiki: [dlonem.com/mods/supernatural/wiki](https://dlonem.com/mods/supernatural/wiki/)
+
+---
+
 ## 2.43: The Voice in the Blood
 
 Hunters finally hunt: a hunter with a warm trail in reach now goes after it, the Hunt is free, and a lord's Trailsman can ride out after a trail. Vampires, werewolves and hybrids who run a merchant company start ahead in trade: an extra route for vampires, an extra good for werewolves, more capacity for all three. Werewolves get eight yearly moments of their own, and now and then the thirst speaks in Latin and the wolf in Old Norse. The strongest lone wolf can found a pack, and a man you save with your blood may come looking for you. Shorter options in the 2.42 events, slightly rarer romance moments, and fixes from a long co-op session. The loading screens are all new, in the vanilla art style.

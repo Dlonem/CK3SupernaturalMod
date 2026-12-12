@@ -1,0 +1,33 @@
+﻿# Supernatural 2.44 round 8 -- the family of someone a creature killed (zz_spn_244_hunters_rise_effects.txt).
+#
+# Its own death hook, not spn_menace_on_death's: that one refuses a killer who has just been marked, and the commonest kill
+# of all, the feeding drain (The Crimson Decision), writes its mark before the death. So do a witness gone wrong and some of
+# a demon's kills. Same reading of a kill as the trail's: the kill site's stamp, a fresh mark, or the killer standing there;
+# never a death everyone saw (spn_menace_death_is_public_trigger). A death in a Hunt counts: a hunter's family is a family.
+on_death = {
+	on_actions = {
+		spn_bereaved_on_death
+	}
+}
+
+spn_bereaved_on_death = {
+	trigger = {
+		exists = scope:killer
+		scope:killer = {
+			is_alive = yes
+			spn_hunt_is_creature_trigger = yes
+		}
+		exists = location
+		location = { exists = county }
+		NOT = { spn_menace_death_is_public_trigger = yes }
+		OR = {
+			scope:killer = { has_character_flag = spn_creature_kill_pending }
+			scope:killer = { has_character_flag = spn_menace_marked_recently }
+			scope:killer.location ?= root.location
+		}
+	}
+	effect = {
+		location.county = { save_scope_as = spn_bv_death_county }
+		spn_bereaved_register_effect = { COUNTY = scope:spn_bv_death_county }
+	}
+}

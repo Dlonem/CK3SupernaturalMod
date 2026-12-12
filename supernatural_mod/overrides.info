@@ -1,6 +1,8 @@
 What the mod overrides in vanilla CK3, so each can be re-checked after a CK3 patch.
 Refreshed for 2.41 against vanilla 1.21.0 (17 Nov 2026). Every item below was re-based onto 1.21.0 with a three-way merge
 (vanilla 1.20.1.2 / the mod / vanilla 1.21.0); the record is claude/EVIDENCE-2.41-silk-and-silver.md.
+2.44 (9 Dec 2026): ported to vanilla 1.21.1.1. The six changes (R1-R6) and their evidence are in claude/WORK-ORDER-2.44-final.md
+section 1 and claude/EVIDENCE-2.44.md; the items they touch are marked "2.44" below.
 Tools: Dlonem LLC\Games\Crusader Kings 3\_vanilla-snapshots\tools\ck3diff.py (vanilla-to-vanilla diff read against the mod).
 After each CK3 patch: list the vanilla files newer than the patch date and compare them with this list.
 
@@ -8,6 +10,7 @@ After each CK3 patch: list the vanilla files newer than the patch date and compa
 
 common > on_action > child_birth_on_actions.txt, the entire file
 on_birth_child calls spn_on_genetic_birth; the six pregnancy.* events are fired from spn_check_pregnancy instead.
+2.44 (R3): vanilla 1.21.1's new line is in (a child who is travelling is not made a companion).
 
 common > scripted_effects > 00_intrigue_perk_effects.txt, the entire file
 One OR adds bloodthirsty_perk.
@@ -22,6 +25,7 @@ tool/pkgs/Q2/gen_situation_list.py whenever a CK3 patch changes it.
 
 common > scripted_triggers > 00_lifestyle_triggers.txt, the entire file
 Witchcraft and mod edits; 11 of its 13 triggers are identical to vanilla.
+2.44 (R1): vanilla 1.21.1's new has_spendable_perk_point_trigger is in, with the mod's six lifestyles added to its list.
 
 == 2. Single vanilla definitions the mod redefines in its own files (the mod's wins) ==
 
@@ -29,6 +33,7 @@ common > districts > holding_districts (in zz_spn_holding_districts.txt; RE-DIFF
 castle_holding_district, city_holding_district, temple_holding_district
 2.41: vanilla 1.21's three blocks unchanged except one line each adding spn_order_collegium_01 (the Collegium). This replaced
 the whole-file copy of common/holdings/00_holdings.txt, which 2.41 no longer ships.
+2.44 (R4): re-based on 1.21.1.1, which adds one background block (#Vaticano) to castle_holding_district.
 
 common > scripted_triggers > 00_religious_triggers (in 10_spn_religious_triggers.txt; RE-DIFF AFTER EVERY CK3 UPDATE)
 trait_is_criminal_in_rite_trigger
@@ -100,13 +105,19 @@ common > character_interactions (00_overwritten_interactions.txt): disinherit_in
 common > activities > guest_invite_rules (activity_invite_rules_witch_fix.txt): activity_invite_rule_house_witches, activity_invite_rule_other_witches
 common > decisions > 00_lifestyle_decisions (magic_dec_overwritten.txt): hold_mystical_communion_decision
 common > effect_localization > 01_ep1_effects (01_magic_witchcraft_effects.txt): add_artifact_modifier
-common > important_actions > 00_lifestyle (01_lifestyle_magic.txt): action_can_spend_perk_point
 common > modifiers > 00_event_modifiers (00_magic_modifiers.txt): witch_coven, confused_modifier
 common > modifiers > 00_artifact_modifiers (01_magic_artifact_modifiers.txt): artifact_monthly_lifestyle_xp_1_modifier
 common > scripted_relations > 00_scripted_relations (01_magic_scripted_relations_overwritten.txt): rival, nemesis
 common > scripted_rules > 00_rules (00_rules_magic_overwritten.txt): can_raid
 common > scripted_triggers > 00_interaction_triggers (01_interaction_overwritten_triggers.txt): title_revocation_is_tyrannical_trigger
-common > scripted_triggers > 20_health_triggers and 00_crime_triggers (20_health_overwritten_triggers.txt): age_ranked_health_vulnerability_threshold_trigger, immune_to_epidemic, is_witch_known_by_trigger
+common > scripted_triggers > 00_crime_triggers (20_health_overwritten_triggers.txt): is_witch_known_by_trigger
+common > scripted_triggers > 20_health_triggers (zz_spn_244_health_triggers.txt): immune_to_epidemic
+2.44 (C1): until 2.44 both health overrides sat in 20_health_overwritten_triggers.txt, which loads BEFORE vanilla's
+20_health_triggers.txt, so vanilla's won and neither ever took effect. immune_to_epidemic moved to a zz_ file (vampires,
+werewolves and hybrids were mostly protected anyway, by the immune_to_disease flag; 2.44 makes Witchcraft's
+immortals, necromancers, Baba Yaga, golems and the Chosen One immune too, and a werewolf resists plague only about half
+the time); the age trigger is no longer overridden (the mod's version spared every
+mortal). action_can_spend_perk_point in 01_lifestyle_magic.txt was removed (10_spn_lifestyle.txt owns it, section 2).
 common > travel > travel_options (travel_options_magic_overwritten.txt): adventurers_search_for_secrets_option
 (common > defines 01_magic_graphics.txt sets NGui values; defines merge with vanilla's, they do not replace the file.)
 

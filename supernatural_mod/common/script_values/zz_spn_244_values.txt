@@ -1,0 +1,68 @@
+﻿# Supernatural 2.44 -- script values new in this release.
+
+# 1.21.1 port (R5). The demon's coin (2.42: magic_ev8.15 option spn_ev8.15.coin, paid in magic_ev8.17). 2.42 read vanilla's
+# gdp_loan_money_max_gold_value, which vanilla 1.21.1 removed. This is that value's 1.21.0.3 formula
+# (gdp_merchant_values.txt), owned by the mod so a vanilla change cannot move the price again.
+# CHARACTER scope (the mortal who takes the bargain).
+spn_cyro_coin_value = {
+	value = major_gold_value
+	multiply = {
+		value = highest_held_title_tier
+		add = -1
+		min = 1
+	}
+	multiply = 0.5
+}
+
+# 2.44 hunts (WORK-ORDER-2.44 4.1 B): the odds a hunter's look into a whisper finds the trail. CHARACTER scope: the
+# hunter. One in four for anyone; better with each quarter of Monster Hunting; much better when the talk is about the
+# one he has marked (var:spn_marked_werewolf, from the bite events). Read only by spn_rumour_look_effect.
+spn_rumour_chance_value = {
+	value = 25
+	if = {
+		limit = { has_trait_xp = { trait = supernatural_hunter track = monster_hunting value >= 25 } }
+		add = 15
+	}
+	if = {
+		limit = { has_trait_xp = { trait = supernatural_hunter track = monster_hunting value >= 50 } }
+		add = 15
+	}
+	if = {
+		limit = { has_trait_xp = { trait = supernatural_hunter track = monster_hunting value >= 75 } }
+		add = 15
+	}
+	# 2.44 round 8: the same for the one that killed his family (spn_bereaved_by).
+	if = {
+		limit = {
+			exists = scope:spn_ru_culprit
+			exists = var:spn_bereaved_by
+			NOT = { var:spn_marked_werewolf ?= scope:spn_ru_culprit }
+			var:spn_bereaved_by = scope:spn_ru_culprit
+		}
+		add = 25
+	}
+	if = {
+		limit = {
+			exists = scope:spn_ru_culprit
+			exists = var:spn_marked_werewolf
+			var:spn_marked_werewolf = scope:spn_ru_culprit
+		}
+		add = 25
+	}
+	max = 90
+}
+
+# Not Yourself (spn_compel.0001), "find out who": the odds of working out who it was and what they are. 15, and two for
+# each point of intrigue, to 60 at most. The miss weight is what is left of a hundred.
+spn_compel_dig_chance_value = {
+	value = 15
+	add = {
+		value = intrigue
+		multiply = 2
+	}
+	max = 60
+}
+spn_compel_dig_miss_value = {
+	value = 0
+	subtract = spn_compel_dig_chance_value
+}

@@ -308,7 +308,25 @@ spn_wound_incubation.0012 = {
 		custom_tooltip = spn_wound_incubation.0012.a.tt
 		add_trait_xp = { trait = ww_infected_wound track = infection value = { integer_range = { min = -20 max = -12 } } }
 		hidden_effect = {
-			random = { chance = 15  scope:healer = { add_character_flag = spn_suspects_my_affliction } }
+			# 2.44 (B+): the healer who pieces it together talks, and the talk is about whoever left the bite: a whisper in
+			# the patient's county, which a hunter can look into (spn_hunter_rumours_decision). Was a flag nothing read.
+			random = {
+				chance = 15
+				var:spn_conferred_sire ?= {
+					if = {
+						limit = {
+							is_alive = yes
+							OR = {
+								has_trait = supernatural_werewolf
+								has_trait = supernatural_hybrid
+							}
+						}
+						root.location.county ?= {
+							spn_menace_lead_whisper_effect = { CULPRIT = root.var:spn_conferred_sire KIND = werewolf SEVERITY = prowl }
+						}
+					}
+				}
+			}
 		}
 		ai_chance = {
 			base = 70
@@ -363,7 +381,22 @@ spn_wound_incubation.0040 = {
 				limit = { has_variable = spn_conferred_sire }
 				scope:hunter = {
 					set_variable = { name = spn_marked_werewolf  value = root.var:spn_conferred_sire }
-					add_character_flag = spn_hunter_has_a_mark
+					# 2.44 (B+): read by the rumour odds (spn_rumour_chance_value). The flag that stood here was read by nothing.
+				}
+				# 2.44 (B+): and the name gives the hunter somewhere to start: a whisper where the sire is now.
+				root.var:spn_conferred_sire ?= {
+					if = {
+						limit = {
+							is_alive = yes
+							OR = {
+								has_trait = supernatural_werewolf
+								has_trait = supernatural_hybrid
+							}
+						}
+						location.county ?= {
+							spn_menace_lead_whisper_effect = { CULPRIT = root.var:spn_conferred_sire KIND = werewolf SEVERITY = prowl }
+						}
+					}
 				}
 			}
 		}

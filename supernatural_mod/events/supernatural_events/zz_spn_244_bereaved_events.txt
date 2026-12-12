@@ -1,0 +1,240 @@
+﻿namespace = spn_bereaved
+
+# Supernatural 2.44 round 8 -- NOTHING NATURAL ABOUT IT. The Winchester door into hunting.
+#
+# Thomas, 10 Dec 2026: "if a supernatural kills a family member, even a demon... very Winchester coded... another way to dive
+# into the mod as a hunter... design a bit of onboarding for that."
+#
+# A player who loses close family or a spouse to a creature or a demon (spn_bereaved_mark_one_effect,
+# zz_spn_244_hunters_rise_effects.txt) is offered the hunt. Three steps, each skippable: what was found, someone who knows
+# what it was, and the training. The door at the end is the one every hunter goes through (spn_initiate.3001), with more
+# Monster Hunting than the other doors give (30), a teacher, and the one that did it remembered (var:spn_bereaved_by: Ask
+# Around looks for it first, and the Hunt's bar gives +10 against it). The teacher is a real hunter in reach when there is
+# one (spn_find_or_make_hunter_effect, as A Bump in the Night uses).
+#
+# Every option has ai_chance (Thomas's standing rule), though only a player is ever sent these.
+
+# ==========================================================================================================
+# Nothing Natural About It. Root = the player who lost someone. Reads var:spn_bereaved_victim, var:spn_bereaved_by and
+# var:spn_bereaved_kind, all set with the registration.
+# ==========================================================================================================
+spn_bereaved.0001 = {
+	type = character_event
+	title = spn_bereaved.0001.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { var:spn_bereaved_kind ?= flag:demon }
+				desc = spn_bereaved.0001.desc_demon
+			}
+			triggered_desc = {
+				trigger = { var:spn_bereaved_kind ?= flag:werewolf }
+				desc = spn_bereaved.0001.desc_werewolf
+			}
+			desc = spn_bereaved.0001.desc_vampire
+		}
+	}
+	theme = family
+	left_portrait = { character = root animation = grief }
+
+	trigger = {
+		is_ai = no
+		spn_bereaved_onboarding_trigger = yes
+		exists = var:spn_bereaved_by
+		exists = var:spn_bereaved_victim
+	}
+
+	immediate = {
+		var:spn_bereaved_victim = { save_scope_as = spn_bv_lost }
+	}
+
+	# Find out what did this.
+	option = {
+		name = spn_bereaved.0001.a
+		custom_tooltip = spn_bereaved.0001.a.tt
+		add_character_flag = { flag = spn_bereaved_seeking years = 3 }
+		trigger_event = { id = spn_bereaved.0002 days = { 30 75 } }
+		ai_chance = {
+			base = 50
+			modifier = { add = 30 has_trait = vengeful }
+			modifier = { add = 20 has_trait = brave }
+			modifier = { add = 15 has_trait = wrathful }
+			modifier = { add = 10 has_trait = diligent }
+			modifier = { add = -30 has_trait = craven }
+			modifier = { add = -20 has_trait = content }
+			modifier = { add = -15 has_trait = forgiving }
+		}
+	}
+	# Let it rest.
+	option = {
+		name = spn_bereaved.0001.b
+		custom_tooltip = spn_bereaved.0001.b.tt
+		add_character_flag = { flag = spn_bereaved_let_rest years = 10 }
+		ai_chance = {
+			base = 50
+			modifier = { add = 25 has_trait = content }
+			modifier = { add = 20 has_trait = forgiving }
+			modifier = { add = 20 has_trait = craven }
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = -25 has_trait = vengeful }
+			modifier = { add = -15 has_trait = brave }
+		}
+	}
+}
+
+# ==========================================================================================================
+# Someone Who Knows. Root = the player, still looking (spn_bereaved_seeking). A real hunter in reach, else a new one.
+# ==========================================================================================================
+spn_bereaved.0002 = {
+	type = character_event
+	title = spn_bereaved.0002.t
+	desc = spn_bereaved.0002.desc
+	theme = dread
+	left_portrait = { character = root animation = worry }
+	right_portrait = { character = scope:spn_bv_teacher animation = personality_bold }
+
+	trigger = {
+		is_ai = no
+		has_character_flag = spn_bereaved_seeking
+		spn_bereaved_can_hunt_trigger = yes
+		exists = var:spn_bereaved_victim
+	}
+
+	immediate = {
+		var:spn_bereaved_victim = { save_scope_as = spn_bv_lost }
+		spn_find_or_make_hunter_effect = yes
+		scope:spn_created_hunter ?= { save_scope_as = spn_bv_teacher }
+	}
+
+	# Teach me.
+	option = {
+		name = spn_bereaved.0002.a
+		trigger = { scope:spn_bv_teacher ?= { is_alive = yes } }
+		custom_tooltip = spn_bereaved.0002.a.tt
+		hidden_effect = { # a hunter made for this beat is kept: he teaches you (as A Bump in the Night does)
+			scope:spn_bv_teacher = {
+				if = {
+					limit = { has_variable = spn_invented_hunter }
+					remove_variable = spn_invented_hunter
+				}
+			}
+		}
+		trigger_event = { id = spn_bereaved.0003 days = 28 }
+		ai_chance = {
+			base = 50
+			modifier = { add = 30 has_trait = vengeful }
+			modifier = { add = 20 has_trait = brave }
+			modifier = { add = 15 has_trait = wrathful }
+			modifier = { add = 10 has_trait = diligent }
+			modifier = { add = -30 has_trait = craven }
+			modifier = { add = -20 has_trait = content }
+			modifier = { add = -15 has_trait = forgiving }
+		}
+	}
+	# On my own.
+	option = {
+		name = spn_bereaved.0002.b
+		custom_tooltip = spn_bereaved.0002.b.tt
+		remove_character_flag = spn_bereaved_seeking
+		add_character_flag = { flag = spn_bereaved_teacher_unused days = 1 }
+		set_variable = { name = spn_initiate_xp value = 20 days = 1 }
+		trigger_event = spn_initiate.3001
+		ai_chance = {
+			base = 20
+			modifier = { add = 20 has_trait = arrogant }
+			modifier = { add = 20 has_trait = paranoid }
+			modifier = { add = 10 has_trait = shy }
+			modifier = { add = -10 has_trait = trusting }
+		}
+	}
+	# Not like this.
+	option = {
+		name = spn_bereaved.0002.c
+		custom_tooltip = spn_bereaved.0001.b.tt
+		remove_character_flag = spn_bereaved_seeking
+		add_character_flag = { flag = spn_bereaved_let_rest years = 10 }
+		add_character_flag = { flag = spn_bereaved_teacher_unused days = 1 }
+		ai_chance = {
+			base = 50
+			modifier = { add = 25 has_trait = content }
+			modifier = { add = 20 has_trait = forgiving }
+			modifier = { add = 20 has_trait = craven }
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = -25 has_trait = vengeful }
+			modifier = { add = -15 has_trait = brave }
+		}
+	}
+	# A stranger made for this beat (spn_find_or_make_hunter_effect) is not left in the world when he was not taken up: the
+	# same rule as A Bump in the Night (spn_embrace.3003), only one this event invented, and only while he still carries the mark.
+	after = {
+		if = {
+			limit = { has_character_flag = spn_bereaved_teacher_unused }
+			remove_character_flag = spn_bereaved_teacher_unused
+			if = {
+				limit = {
+					exists = scope:spn_hunter_was_invented
+					scope:spn_bv_teacher ?= { has_variable = spn_invented_hunter }
+				}
+				scope:spn_bv_teacher = {
+					death = {
+						death_reason = death_vanished
+					}
+				}
+			}
+		}
+	}
+}
+
+# ==========================================================================================================
+# The Family Business. Root = the player, four weeks into the training.
+# ==========================================================================================================
+spn_bereaved.0003 = {
+	type = character_event
+	title = spn_bereaved.0003.t
+	desc = {
+		first_valid = {
+			triggered_desc = {
+				trigger = { NOT = { scope:spn_bv_teacher ?= { is_alive = yes } } }
+				desc = spn_bereaved.0003.desc_alone
+			}
+			desc = spn_bereaved.0003.desc
+		}
+	}
+	theme = hunting
+	left_portrait = { character = root animation = personality_bold }
+	right_portrait = { character = scope:spn_bv_teacher animation = personality_bold }
+
+	trigger = {
+		is_ai = no
+		has_character_flag = spn_bereaved_seeking
+		spn_bereaved_can_hunt_trigger = yes
+	}
+
+	immediate = {
+		var:spn_bereaved_victim ?= { save_scope_as = spn_bv_lost }
+	}
+
+	# The training is finished.
+	option = {
+		name = spn_bereaved.0003.a
+		trigger = { scope:spn_bv_teacher ?= { is_alive = yes } }
+		custom_tooltip = spn_bereaved.0003.a.tt
+		remove_character_flag = spn_bereaved_seeking
+		set_variable = { name = spn_initiate_xp value = 30 days = 1 }
+		trigger_event = spn_initiate.3001
+		spn_assign_hunter_trainer = { CHARACTER = scope:spn_bv_teacher }
+		spn_give_knowledge_of_hunter_secret = { CHARACTER = scope:spn_bv_teacher }
+		scope:spn_bv_teacher = { spn_give_knowledge_of_hunter_secret = { CHARACTER = root } }
+		ai_chance = { base = 100 }
+	}
+	# The teacher did not come back: you go on with what you were shown.
+	option = {
+		name = spn_bereaved.0003.b
+		trigger = { NOT = { scope:spn_bv_teacher ?= { is_alive = yes } } }
+		custom_tooltip = spn_bereaved.0002.b.tt
+		remove_character_flag = spn_bereaved_seeking
+		set_variable = { name = spn_initiate_xp value = 20 days = 1 }
+		trigger_event = spn_initiate.3001
+		ai_chance = { base = 100 }
+	}
+}

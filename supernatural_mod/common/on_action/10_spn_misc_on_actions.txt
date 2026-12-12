@@ -149,16 +149,21 @@ spn_check_for_random_embrace = {
 			has_game_rule = spn_yes_embrace_events 
 			has_game_rule = spn_only_embrace_events
 		}
+		# 2.44 round 4 (Thomas, 9 Dec): the quiet start. Not in the first five years, and only where a creature is
+		# plausibly near (spn_embrace_kind_near_trigger); the chain that follows is of that creature's kind
+		# (spn_random_embrace.0001). And two in a hundred a year, where it was three for everyone, everywhere.
+		years_from_game_start >= 5
+		spn_embrace_any_near_trigger = yes
 	}
 	effect = {
 		random_list = {
-			3 = {
+			2 = {
 				trigger_event = {
 					id = spn_random_embrace.0001 #Random Embrace
 					days = { 1 80 }
 				}
 			}
-			97 = { }
+			98 = { }
 		}
 	}
 }
@@ -325,9 +330,34 @@ spn_retro_disease_immunity = {
 			spn_has_supernatural_trait = yes
 			is_a_demon_trigger = yes # 2.34: demons are immune too (they never were, despite the trait's promise -- Workshop report, Jul 2026)
 		}
-		NOT = { has_character_flag = immune_to_disease }
+		OR = {
+			NOT = { has_character_flag = immune_to_disease }
+			spn_wolf_is_alive_trigger = yes # 2.44: a werewolf rolls every year
+		}
 	}
 	effect = {
-		add_character_flag = immune_to_disease
+		# 2.44 (Thomas, 9 Dec: "vampires are kind of dead, hybrids are kind of dead; werewolves are still alive"): a werewolf
+		# resists disease, and so plague, in about half his years. The roll is yearly because an epidemic's own check
+		# (can_infect_character) is a trigger, and a trigger cannot roll. He keeps the flag he was turned with until then.
+		if = {
+			limit = { spn_wolf_is_alive_trigger = yes }
+			random_list = {
+				50 = {
+					if = {
+						limit = { NOT = { has_character_flag = immune_to_disease } }
+						add_character_flag = immune_to_disease
+					}
+				}
+				50 = {
+					if = {
+						limit = { has_character_flag = immune_to_disease }
+						remove_character_flag = immune_to_disease
+					}
+				}
+			}
+		}
+		else = {
+			add_character_flag = immune_to_disease
+		}
 	}
 }

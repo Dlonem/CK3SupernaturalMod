@@ -1168,6 +1168,30 @@ spn_hunt_success_chance_value = {
 		limit = { activity_location ?= { county ?= { has_county_modifier = spn_compelled_modifier } } }
 		add = { value = 8 desc = spn_hunt_sc_silence }
 	}
+	# 2.44 round 8 (Thomas, 10 Dec: "think the Winchesters"): it is the one that killed his family (spn_bereaved_by).
+	if = {
+		limit = {
+			exists = var:spn_hunt_culprit
+			activity_host ?= { exists = var:spn_bereaved_by }
+		}
+		if = {
+			limit = { activity_host.var:spn_bereaved_by = var:spn_hunt_culprit }
+			add = { value = 10 desc = spn_hunt_sc_vengeance }
+		}
+	}
+	# 2.44 round 7 (Thomas, 10 Dec: "more feeding leads to a bigger trail, which leads to... the quicker that they try to
+	# track it down"). Whatever keeps striking here leaves more to follow: +3 for each incident past the second, at most +12.
+	if = {
+		limit = { activity_location ?= { county ?= { has_variable = spn_menace_count } } }
+		activity_location = {
+			county = {
+				if = {
+					limit = { var:spn_menace_count >= 3 }
+					add = { value = var:spn_menace_count subtract = 2 multiply = 3 max = 12 desc = spn_hunt_sc_trail }
+				}
+			}
+		}
+	}
 	if = {
 		limit = { has_activity_option = { category = spn_hunt_approach option = spn_hunt_approach_open } }
 		add = { value = 10 desc = spn_hunt_sc_approach }

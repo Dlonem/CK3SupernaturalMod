@@ -91,10 +91,42 @@ spn_hunt_chance_apply_delta_effect = {
 }
 
 spn_hunt_set_outcome_effect = {
-	scope:spn_hunt_activity ?= {
-		set_variable = { name = spn_hunt_outcome value = flag:$OUTCOME$ }
+	# 2.44 (Thomas, 9 Dec: each hunt's ending once) -- the census counted every call, so a hunt that ended one way and
+	# was then settled another counted twice (1 Jan 996: 28 endings for 26 hunts). Now a hunt counts once, under the
+	# outcome it ends with: a later outcome takes the earlier one's count with it, as it takes its variable. An outcome
+	# set when the hunt's activity is already gone still counts (it is a real ending that has nowhere to be kept).
+	if = {
+		limit = { exists = scope:spn_hunt_activity }
+		scope:spn_hunt_activity = {
+			if = {
+				limit = { has_variable = spn_hunt_outcome }
+				spn_tc_unbump_outcome_effect = yes
+			}
+			set_variable = { name = spn_hunt_outcome value = flag:$OUTCOME$ }
+		}
 	}
 	spn_tc_bump_effect = { NAME = spn_tc_out_$OUTCOME$ } # 2.41 boot 7: the census line (how hunts end)
+}
+
+# 2.44 -- ACTIVITY scope (a Supernatural Hunt that already has an outcome): take one off that outcome's counter.
+spn_tc_unbump_outcome_effect = {
+	switch = {
+		trigger = var:spn_hunt_outcome
+		flag:slain = { change_global_variable = { name = spn_tc_out_slain add = -1 } }
+		flag:hunter_beaten = { change_global_variable = { name = spn_tc_out_hunter_beaten add = -1 } }
+		flag:fled = { change_global_variable = { name = spn_tc_out_fled add = -1 } }
+		flag:withdrew = { change_global_variable = { name = spn_tc_out_withdrew add = -1 } }
+		flag:cold = { change_global_variable = { name = spn_tc_out_cold add = -1 } }
+		flag:exorcised = { change_global_variable = { name = spn_tc_out_exorcised add = -1 } }
+		flag:bargained = { change_global_variable = { name = spn_tc_out_bargained add = -1 } }
+		flag:bought = { change_global_variable = { name = spn_tc_out_bought add = -1 } }
+		flag:compelled = { change_global_variable = { name = spn_tc_out_compelled add = -1 } }
+		flag:witch = { change_global_variable = { name = spn_tc_out_witch add = -1 } }
+		flag:proxy_slain = { change_global_variable = { name = spn_tc_out_proxy_slain add = -1 } }
+		flag:human_slain = { change_global_variable = { name = spn_tc_out_human_slain add = -1 } }
+		flag:human_spared = { change_global_variable = { name = spn_tc_out_human_spared add = -1 } }
+		flag:human_jailed = { change_global_variable = { name = spn_tc_out_human_jailed add = -1 } }
+	}
 }
 
 # ----------------------------------------------------------------------------------------------------------
@@ -420,6 +452,12 @@ spn_hunt_compute_fight_bonus_effect = {
 			limit = { has_variable = spn_hunt_split_prep }
 			change_variable = { name = spn_hunt_fight_bonus subtract = 8 }
 		}
+		# 2.44 (11 Dec) -- Not a Drop: "Watch the ground it has to cross" (spn_hunt.0152.b), +5. Read from its mark like the
+		# split kit above; the duel reads this variable as part of its edge (zz_spn_244_duel_values.txt).
+		if = {
+			limit = { has_variable = spn_hunt_watched_the_ground }
+			change_variable = { name = spn_hunt_fight_bonus add = 5 }
+		}
 		# 2.35 -- HE WAS ALREADY WORKING THIS COUNTY. Another Man's Trail: a real local hunter who agreed to
 		# ride with you. Worth more than an invited guest's +5, because he has been here longer than you have
 		# and he knows which doors have already been knocked on.
@@ -441,6 +479,26 @@ spn_hunt_compute_fight_bonus_effect = {
 			limit = { scope:spn_defender = { has_character_flag = spn_quarry_waiting } }
 			change_variable = { name = spn_hunt_fight_bonus subtract = 15 }
 			scope:spn_defender = { remove_character_flag = spn_quarry_waiting }
+		}
+		# 2.44 -- what the hunter chose at Cornered stays chosen. This effect starts from nothing every time it is read
+		# again at the same door (for the one sent in the culprit's place, for Silverback's champion), and the daylight he
+		# waited for and the men he brought used to be lost there. Cornered sets the two marks AFTER its own first reading,
+		# so nothing is counted twice at the door itself. (The duel reads the same marks: zz_spn_244_duel_triggers.txt.)
+		if = {
+			limit = {
+				has_variable = spn_hunt_waited_daylight
+				scope:spn_defender = {
+					OR = {
+						has_trait = supernatural_vampire
+						has_trait = supernatural_hybrid
+					}
+				}
+			}
+			change_variable = { name = spn_hunt_fight_bonus add = 15 }
+		}
+		if = {
+			limit = { has_variable = spn_hunt_brought_men }
+			change_variable = { name = spn_hunt_fight_bonus add = 10 }
 		}
 	}
 	spn_hunt_count_the_pack_effect = yes
@@ -529,6 +587,25 @@ spn_hunt_count_the_pack_effect = {
 # ----------------------------------------------------------------------------------------------------------
 spn_hunt_fight_effect = {
 	$DEFENDER$ = { save_scope_as = spn_defender }
+	# 2.44 (Thomas, 10 Dec): when a person is the hunter or the creature, the fight is FOUGHT OUT: a duel to three telling
+	# blows in vanilla's duel window (zz_spn_244_duel_effects.txt). It ends in the same two effects as the roll, and
+	# starts from the roll's weights (mirrored in zz_spn_244_duel_values.txt: change one, change the other).
+	if = {
+		limit = { spn_duel_applies_trigger = yes }
+		custom_tooltip = spn_duel_begins_tt
+		hidden_effect = { spn_duel_start_effect = yes }
+	}
+	else = {
+		spn_hunt_fight_roll_effect = { DEFENDER = scope:spn_defender }
+	}
+}
+
+# THE ROLL: the fight as it was from 2.35 to 2.43, unchanged but for the age line. Its own effect since 2.44, so that
+# what must always be one roll calls it by name and never passes the duel's question: the last stand of Overmatched
+# ("one more exchange"; a variable set in the same option is invisible to the tooltip, so it could not be told apart
+# there) and Silverback's champion answering for the one he guards (spn_hunt.0200.h).
+spn_hunt_fight_roll_effect = {
+	$DEFENDER$ = { save_scope_as = spn_defender }
 	# 2.38 (§12.9): bound to the Vade Maecum. Without the Enchanted Blade the hunter cannot win (the 2.37 card's shape:
 	# skip the fight, the defender's win).
 	if = {
@@ -564,6 +641,9 @@ spn_hunt_fight_effect = {
 					add = { value = scope:spn_hunt_activity.var:spn_hunt_fight_bonus multiply = -1 }
 					scope:spn_hunt_activity = { exists = var:spn_hunt_fight_bonus }
 				}
+				# 2.44 -- the long-lived (Thomas: "definitely their age plays into things"): +1 for every 25 years since it
+				# stopped ageing, at most +10. In the duel's weights too.
+				modifier = { add = spn_hunt_age_weight_value always = yes }
 				# 2.37 -- HIDE STRENGTH (§7.2), after every add: weight modifiers apply in order. A young champion
 				# stands at about 58% against an ordinary hunter, a maxed one about 68%, and 78% against the best.
 				modifier = {
@@ -694,6 +774,17 @@ spn_hunt_hunter_won_effect = {
 		spn_hunt_set_outcome_effect = { OUTCOME = proxy_slain }
 	}
 	scope:spn_hunter = { spn_write_slew_the_beast_memory_effect = { CREATURE = scope:spn_defender } }
+	# 2.44 (Thomas, 9 Dec): THE SLAYER'S LEGEND. A creature the stories are told about (the bar its name, the Unhunted,
+	# is given at: spn_creature_legend_value >= 3) makes the one who slays it a legend: vanilla's great deed of a region
+	# (Legends of the Dead). Read here, while the creature lives, and kept on the creature itself (a coven sweep fights
+	# several); paid in It Is Done (spn_hunt.0205) only on "Finish it", so a creature taken in alive makes no legend.
+	if = {
+		limit = {
+			has_dlc_feature = legends
+			scope:spn_defender = { spn_creature_legend_value >= 3 }
+		}
+		scope:spn_defender = { set_variable = { name = spn_hunt_slayer_legend value = yes days = 30 } }
+	}
 	# The maker's loss: the sire of a vampire or hybrid, the wolf who clawed a werewolf.
 	random_relation = {
 		type = mmaker

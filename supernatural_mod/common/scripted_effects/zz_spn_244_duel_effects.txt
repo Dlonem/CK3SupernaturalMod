@@ -1,0 +1,408 @@
+﻿# Supernatural 2.44 -- THE FIGHT AT THE DOOR, fought out. Numbers: common/script_values/zz_spn_244_duel_values.txt (read
+# its header first). Events: events/supernatural_events/zz_spn_244_duel_events.txt (namespace spn_duel).
+#
+# WHAT IT IS. spn_hunt_fight_effect was one roll. When a person is the hunter or the creature it is now a duel in
+# vanilla's duel window, the shape of vanilla's single combat and of AGOT's dragon duel (rounds, moves with a chance and
+# a risk, a result), written in the mod's own idiom with nothing copied: first to three telling blows.
+#   Each exchange: the hunter chooses (spn_duel.0001), then the creature (spn_duel.0002) without seeing his choice, then
+#   the exchange is rolled; the loser may be wounded, never killed. Three stances beat one another (Press > Steady >
+#   Guard > Press). What a side BROUGHT can each be played once: the hunter's daylight and the county's men; the
+#   creature's dark, and its other shape. The right kit is a little extra on every Press. Each of the two can be
+#   wounded once.
+# WHAT IT IS NOT. A new ending. The duel ends in exactly the two effects the roll ended in, run in the creature's scope:
+#   spn_hunt_defender_won_effect (the hunter is beaten: Overmatched, where he falls back or presses on) and
+#   spn_hunt_hunter_won_effect (It Is Done, where he finishes it or takes the creature alive). Nobody dies in the duel.
+#   Everything banked, counted and remembered after a fight is banked, counted and remembered by those two, as before.
+#
+# STATE, all on the hunt (activity variables; they go when the hunt does):
+#   spn_duel_live            yes while a duel runs (the guard: never two, and a stale event does nothing)
+#   spn_duel_edge            the hunter's chance in one exchange before stances (spn_duel_edge_value)
+#   spn_duel_h / spn_duel_d  telling blows landed by the hunter / by the creature (0 to 3)
+#   spn_duel_round           1, 2, ...
+#   spn_duel_h_move / _d_move  this exchange's choices (flags; see the values file). _d_move stays readable as "what the
+#                            creature did last" until it chooses again; spn_duel_h_last is the hunter's, banked at the
+#                            roll, because by the creature's next turn _h_move already holds his NEXT choice.
+#   spn_duel_last_won        flag:hunter | flag:defender;  spn_duel_last_wound  yes if the loser of it was hurt
+#   spn_duel_kit             flag:stake | flag:silver when the hunter carries the right tool for this creature
+#   spn_duel_used_light / _men / _shift / _dark   spent;  spn_duel_h_hurt / _d_hurt   wounded in this duel already
+#   spn_duel_in_confrontation   the duel began in the hunt's confrontation phase (only then is the phase held and reset)
+# Set elsewhere, read here: spn_hunt_waited_daylight, spn_hunt_brought_men (Cornered, spn_hunt.0110.b and .c).
+#
+# THE HUNT WAITS. The confrontation phase is pushed on while the duel runs (14 days at each exchange, as spn_hunt.2020
+# pushes it for a creature who has not answered), and set back to the five days it starts with when the duel ends.
+# If the hunt ends anyway, the variables are gone, every event's trigger fails, and the hunt closes as a cold trail.
+# If one of the two can no longer fight (dead, taken) while the duel is open, the event that finds it so closes the
+# duel (spn_duel_lapse_effect): nobody wins it, and a later fight in the same hunt can be a duel again.
+
+# ----------------------------------------------------------------------------------------------------------
+# THE START. Any scope, from spn_hunt_fight_effect once spn_duel_applies_trigger has said yes.
+# ----------------------------------------------------------------------------------------------------------
+spn_duel_start_effect = {
+	scope:spn_hunt_activity = {
+		set_variable = { name = spn_duel_live value = yes }
+		set_variable = { name = spn_duel_h value = 0 }
+		set_variable = { name = spn_duel_d value = 0 }
+		set_variable = { name = spn_duel_round value = 1 }
+		# A second duel in one hunt (the one sent in the culprit's place, then the culprit) starts clean.
+		spn_duel_forget_effect = yes
+		if = {
+			limit = { has_current_phase = spn_confrontation_phase }
+			set_variable = { name = spn_duel_in_confrontation value = yes }
+		}
+		# The right tool for this creature: the terms of spn_hunt_compute_fight_bonus_effect.
+		if = {
+			limit = {
+				has_activity_option = { category = spn_hunt_preparations option = spn_hunt_prep_stakes }
+				scope:spn_defender = {
+					OR = {
+						has_trait = supernatural_vampire
+						has_trait = supernatural_hybrid
+					}
+				}
+			}
+			set_variable = { name = spn_duel_kit value = flag:stake }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					has_activity_option = { category = spn_hunt_preparations option = spn_hunt_prep_silver }
+					scope:spn_hunter = { spn_wears_blade_trigger = yes }
+				}
+				scope:spn_defender = {
+					OR = {
+						has_trait = supernatural_werewolf
+						has_trait = supernatural_hybrid
+					}
+				}
+			}
+			set_variable = { name = spn_duel_kit value = flag:silver }
+		}
+	}
+	spn_duel_bank_edge_effect = yes
+	spn_duel_hold_effect = { DAYS = 14 }
+	scope:spn_hunter = { trigger_event = spn_duel.0001 }
+}
+
+# Scope: the hunt. Everything one duel leaves that the next must not read.
+spn_duel_forget_effect = {
+	if = {
+		limit = { has_variable = spn_duel_h_move }
+		remove_variable = spn_duel_h_move
+	}
+	if = {
+		limit = { has_variable = spn_duel_d_move }
+		remove_variable = spn_duel_d_move
+	}
+	if = {
+		limit = { has_variable = spn_duel_h_last }
+		remove_variable = spn_duel_h_last
+	}
+	if = {
+		limit = { has_variable = spn_duel_last_won }
+		remove_variable = spn_duel_last_won
+	}
+	if = {
+		limit = { has_variable = spn_duel_last_wound }
+		remove_variable = spn_duel_last_wound
+	}
+	if = {
+		limit = { has_variable = spn_duel_kit }
+		remove_variable = spn_duel_kit
+	}
+	if = {
+		limit = { has_variable = spn_duel_used_light }
+		remove_variable = spn_duel_used_light
+	}
+	if = {
+		limit = { has_variable = spn_duel_used_men }
+		remove_variable = spn_duel_used_men
+	}
+	if = {
+		limit = { has_variable = spn_duel_used_shift }
+		remove_variable = spn_duel_used_shift
+	}
+	if = {
+		limit = { has_variable = spn_duel_used_dark }
+		remove_variable = spn_duel_used_dark
+	}
+	if = {
+		limit = { has_variable = spn_duel_h_hurt }
+		remove_variable = spn_duel_h_hurt
+	}
+	if = {
+		limit = { has_variable = spn_duel_d_hurt }
+		remove_variable = spn_duel_d_hurt
+	}
+	if = {
+		limit = { has_variable = spn_duel_in_confrontation }
+		remove_variable = spn_duel_in_confrontation
+	}
+}
+
+# Any scope. The edge, read off the two as they stand now, and kept on the hunt.
+spn_duel_bank_edge_effect = {
+	scope:spn_defender = {
+		save_scope_value_as = { name = spn_duel_edge_now value = spn_duel_edge_value }
+	}
+	scope:spn_hunt_activity = {
+		set_variable = { name = spn_duel_edge value = scope:spn_duel_edge_now }
+	}
+}
+
+# Any scope. The hunt's confrontation phase ends $DAYS$ days from now: only for a duel that began in that phase, and
+# only while the hunt is still in it. (An informer's duel in the tracking phase leaves the hunt's clock alone.)
+spn_duel_hold_effect = {
+	scope:spn_hunt_activity ?= {
+		if = {
+			limit = {
+				has_variable = spn_duel_in_confrontation
+				has_current_phase = spn_confrontation_phase
+			}
+			progress_activity_phase_after = { days = $DAYS$ }
+		}
+	}
+}
+
+# Any scope. One of the two can no longer fight, or the hunt is gone: the duel is closed and nobody has won it.
+spn_duel_lapse_effect = {
+	scope:spn_hunt_activity ?= {
+		if = {
+			limit = { has_variable = spn_duel_live }
+			remove_variable = spn_duel_live
+		}
+		if = {
+			limit = { has_variable = spn_duel_h_hurt }
+			remove_variable = spn_duel_h_hurt
+		}
+	}
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# THE CHOICES. Root = whoever is choosing (spn_duel.0001 the hunter, spn_duel.0002 the creature). $MOVE$ is the flag.
+# ----------------------------------------------------------------------------------------------------------
+spn_duel_hunter_move_effect = {
+	if = {
+		limit = { spn_duel_live_trigger = yes }
+		hidden_effect = {
+			scope:spn_hunt_activity = { set_variable = { name = spn_duel_h_move value = flag:$MOVE$ } }
+			scope:spn_defender = { trigger_event = spn_duel.0002 }
+		}
+	}
+	else = {
+		custom_tooltip = spn_moment_passed_tt
+		hidden_effect = { spn_duel_lapse_effect = yes }
+	}
+}
+spn_duel_defender_move_effect = {
+	if = {
+		limit = { spn_duel_live_trigger = yes }
+		hidden_effect = {
+			scope:spn_hunt_activity = { set_variable = { name = spn_duel_d_move value = flag:$MOVE$ } }
+			spn_duel_resolve_exchange_effect = yes
+		}
+	}
+	else = {
+		custom_tooltip = spn_moment_passed_tt
+		hidden_effect = { spn_duel_lapse_effect = yes }
+	}
+}
+
+# Any scope. Something a side brought is spent: $WHAT$ = light | men | shift | dark.
+spn_duel_spend_effect = {
+	scope:spn_hunt_activity ?= { set_variable = { name = spn_duel_used_$WHAT$ value = yes } }
+}
+
+# Root = the creature, in the middle of the duel. The same change as "Let it out" at the door (spn_hunt_let_it_out_effect:
+# the form for thirty days, and every hunter there learns what it is), then the edge is read again with the form in it.
+spn_duel_let_it_out_effect = {
+	spn_hunt_let_it_out_effect = yes
+	spn_duel_bank_edge_effect = yes
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# ONE EXCHANGE, once both have chosen. Any scope. The order is the mod's: read, roll, hurt, and only then what follows.
+# ----------------------------------------------------------------------------------------------------------
+spn_duel_resolve_exchange_effect = {
+	scope:spn_hunt_activity = {
+		# The hunter's choice, kept for the creature's next turn (by then spn_duel_h_move is his next one).
+		if = {
+			limit = { var:spn_duel_h_move = flag:guard }
+			set_variable = { name = spn_duel_h_last value = flag:guard }
+		}
+		else_if = {
+			limit = { var:spn_duel_h_move = flag:steady }
+			set_variable = { name = spn_duel_h_last value = flag:steady }
+		}
+		else_if = {
+			limit = { var:spn_duel_h_move = flag:press }
+			set_variable = { name = spn_duel_h_last value = flag:press }
+		}
+		else_if = {
+			limit = { var:spn_duel_h_move = flag:light }
+			set_variable = { name = spn_duel_h_last value = flag:light }
+		}
+		else = {
+			set_variable = { name = spn_duel_h_last value = flag:men }
+		}
+		# The roll.
+		set_variable = { name = spn_duel_last_won value = flag:defender }
+		random = {
+			chance = spn_duel_exchange_chance_value
+			set_variable = { name = spn_duel_last_won value = flag:hunter }
+		}
+		if = {
+			limit = { var:spn_duel_last_won = flag:hunter }
+			change_variable = { name = spn_duel_h add = 1 }
+		}
+		else = {
+			change_variable = { name = spn_duel_d add = 1 }
+		}
+		# The loser may be hurt: once in a duel each, so losing it is one wound at most, as losing the roll was.
+		if = {
+			limit = { has_variable = spn_duel_last_wound }
+			remove_variable = spn_duel_last_wound
+		}
+		if = {
+			limit = {
+				OR = {
+					AND = {
+						var:spn_duel_last_won = flag:hunter
+						NOT = { has_variable = spn_duel_d_hurt }
+					}
+					AND = {
+						var:spn_duel_last_won = flag:defender
+						NOT = { has_variable = spn_duel_h_hurt }
+					}
+				}
+			}
+			random = {
+				chance = spn_duel_wound_chance_value
+				set_variable = { name = spn_duel_last_wound value = yes }
+			}
+		}
+		if = {
+			limit = { has_variable = spn_duel_last_wound }
+			if = {
+				limit = { var:spn_duel_last_won = flag:hunter }
+				set_variable = { name = spn_duel_d_hurt value = yes }
+			}
+			else = {
+				set_variable = { name = spn_duel_h_hurt value = yes }
+			}
+		}
+	}
+	if = {
+		limit = { scope:spn_hunt_activity = { has_variable = spn_duel_last_wound } }
+		if = {
+			limit = { scope:spn_hunt_activity = { var:spn_duel_last_won = flag:hunter } }
+			scope:spn_defender = { increase_wounds_no_death_effect = { REASON = fight } }
+		}
+		else = {
+			scope:spn_hunter = { increase_wounds_no_death_effect = { REASON = fight } }
+		}
+	}
+	# The third telling blow ends it; otherwise the hunter chooses again.
+	if = {
+		limit = { scope:spn_hunt_activity = { var:spn_duel_h >= 3 } }
+		spn_duel_end_hunter_won_effect = yes
+	}
+	else_if = {
+		limit = { scope:spn_hunt_activity = { var:spn_duel_d >= 3 } }
+		spn_duel_end_defender_won_effect = yes
+	}
+	else = {
+		scope:spn_hunt_activity = { change_variable = { name = spn_duel_round add = 1 } }
+		scope:spn_hunter = { trigger_event = spn_duel.0001 }
+	}
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# THE END. Any scope. The duel is over before either ending runs, so a fight the ending itself starts (Overmatched,
+# "Press on": the last stand) is never taken for a second duel on top of this one.
+# ----------------------------------------------------------------------------------------------------------
+spn_duel_close_effect = {
+	scope:spn_hunt_activity = {
+		if = {
+			limit = { has_variable = spn_duel_live }
+			remove_variable = spn_duel_live
+		}
+	}
+	spn_duel_hold_effect = { DAYS = 5 }
+}
+# The hunter landed three. The creature's player is told; the hunter gets It Is Done from the effect itself.
+spn_duel_end_hunter_won_effect = {
+	spn_duel_close_effect = yes
+	# He won: no Overmatched follows, so the mark that spares a beaten hunter a second wound must not wait for another fight.
+	scope:spn_hunt_activity = {
+		if = {
+			limit = { has_variable = spn_duel_h_hurt }
+			remove_variable = spn_duel_h_hurt
+		}
+	}
+	scope:spn_defender = {
+		if = {
+			limit = { is_ai = no }
+			send_interface_toast = {
+				type = event_toast_effect_bad
+				title = spn_duel_beaten_toast
+				desc = spn_duel_beaten_toast_desc
+				left_icon = scope:spn_hunter
+			}
+		}
+		spn_hunt_hunter_won_effect = yes
+	}
+}
+# The creature landed three. Its player is told; the hunter gets Overmatched from the effect itself.
+spn_duel_end_defender_won_effect = {
+	spn_duel_close_effect = yes
+	scope:spn_defender = {
+		if = {
+			limit = { is_ai = no }
+			send_interface_toast = {
+				type = event_toast_effect_good
+				title = spn_duel_down_toast
+				desc = spn_duel_down_toast_desc
+				left_icon = scope:spn_hunter
+			}
+		}
+		spn_hunt_defender_won_effect = yes
+	}
+}
+
+# ----------------------------------------------------------------------------------------------------------
+# "LET IT OUT." Root = a werewolf or a hybrid at its own door. Moved here WORD FOR WORD from the option of Someone Is
+# Asking Questions (spn_hunt.0200.f, 2.35/2.37), which now calls it, so the door and the duel can never come apart.
+# ----------------------------------------------------------------------------------------------------------
+spn_hunt_let_it_out_effect = {
+	# 2.37 -- never a second form on top of one he already wears, and never cut a permanent form to 30 days.
+	if = {
+		limit = { is_shapeshifted_trigger = no }
+		add_character_modifier = { modifier = POD_werewolf_form_lupus_modifier days = 30 }
+		add_character_flag = { flag = POD_bald_look_flag days = 30 }
+	}
+	# Seen. The hunter, and everyone who rode with him. A creature already known as what it is has no
+	# secret left to lose here, and random_secret simply matches nothing.
+	hidden_effect = {
+		save_temporary_scope_as = spn_hunt_the_wolf
+		scope:spn_hunter = { add_to_list = spn_hunt_saw_the_wolf }
+		scope:spn_hunt_activity ?= {
+			every_attending_character = {
+				limit = { has_trait = supernatural_hunter  NOT = { this = scope:spn_hunter } }
+				add_to_list = spn_hunt_saw_the_wolf
+			}
+		}
+		every_in_list = {
+			list = spn_hunt_saw_the_wolf
+			save_temporary_scope_as = spn_hunt_witness
+			scope:spn_hunt_the_wolf = {
+				if = {
+					limit = { has_trait = supernatural_hybrid }
+					spn_give_knowledge_of_hybrid_secret = { CHARACTER = scope:spn_hunt_witness }
+				}
+				else = {
+					spn_give_knowledge_of_lycan_secret = { CHARACTER = scope:spn_hunt_witness }
+				}
+			}
+		}
+	}
+}

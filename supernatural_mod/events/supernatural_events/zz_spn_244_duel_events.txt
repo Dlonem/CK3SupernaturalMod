@@ -1,0 +1,488 @@
+﻿namespace = spn_duel
+
+# Supernatural 2.44 -- THE FIGHT AT THE DOOR, fought out (Thomas, 10 Dec). Read common/scripted_effects/
+# zz_spn_244_duel_effects.txt first: what the duel is, its state, and why it ends where the single roll ended.
+#   .0001  the hunter's turn     root = scope:spn_hunter
+#   .0002  the creature's turn   root = scope:spn_defender (the culprit, or whoever stands in its place)
+# One window for each exchange, vanilla's duel window (as the hide duel uses it, spn_hide.2100). The words say what the
+# other one did last (and name the stance it was), who had the better of it, whether anybody is bleeding, and the
+# count. Each option names its own stance, what it beats and loses to, and its risk of a wound: Low / Medium / High.
+# The AI takes the same two events: what it chooses follows its traits, so a hunter who reads the creature in front of
+# him (and a creature who reads the hunter) can tell what is likely to come.
+
+# ==========================================================================================================
+# .0001 -- the hunter chooses.
+# ==========================================================================================================
+spn_duel.0001 = {
+	type = character_event
+	window = duel_event
+	title = spn_duel.0001.t
+	desc = {
+		first_valid = {
+			# The first exchange: who is behind the door, and how it looks.
+			triggered_desc = {
+				trigger = { scope:spn_hunt_activity = { var:spn_duel_round = 1 } }
+				desc = {
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_defender = { has_trait = supernatural_hybrid } }
+							desc = spn_duel.0001.intro_hybrid
+						}
+						triggered_desc = {
+							trigger = { scope:spn_defender = { has_trait = supernatural_werewolf } }
+							desc = spn_duel.0001.intro_werewolf
+						}
+						desc = spn_duel.0001.intro_vampire
+					}
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_edge >= 58 } }
+							desc = spn_duel.0001.lean_strong
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_edge <= 42 } }
+							desc = spn_duel.0001.lean_weak
+						}
+						desc = spn_duel.0001.lean_even
+					}
+				}
+			}
+			# After that: what the creature did, how it went, who is hurt, the count.
+			triggered_desc = {
+				trigger = { always = yes }
+				desc = {
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:guard } }
+							desc = spn_duel.0001.foe_guard
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:press } }
+							desc = spn_duel.0001.foe_press
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:shift } }
+							desc = spn_duel.0001.foe_shift
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:dark } }
+							desc = spn_duel.0001.foe_dark
+						}
+						desc = spn_duel.0001.foe_steady
+					}
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_last_won ?= flag:hunter } }
+							desc = spn_duel.0001.won
+						}
+						desc = spn_duel.0001.lost
+					}
+					triggered_desc = {
+						trigger = {
+							scope:spn_hunt_activity = {
+								has_variable = spn_duel_last_wound
+								var:spn_duel_last_won ?= flag:hunter
+							}
+						}
+						desc = spn_duel.0001.foe_hurt
+					}
+					triggered_desc = {
+						trigger = {
+							scope:spn_hunt_activity = {
+								has_variable = spn_duel_last_wound
+								var:spn_duel_last_won ?= flag:defender
+							}
+						}
+						desc = spn_duel.0001.me_hurt
+					}
+					desc = spn_duel.0001.count
+				}
+			}
+		}
+	}
+	theme = battle
+	override_background = {
+		trigger = { scope:spn_hunt_activity = { has_variable = spn_hunt_waited_daylight } }
+		reference = alley_day
+	}
+	override_background = {
+		trigger = { scope:spn_hunt_activity = { NOT = { has_variable = spn_hunt_waited_daylight } } }
+		reference = alley_night
+	}
+	left_portrait = {
+		character = root
+		triggered_animation = {
+			trigger = {
+				scope:spn_hunt_activity = {
+					has_variable = spn_duel_last_wound
+					var:spn_duel_last_won ?= flag:defender
+				}
+			}
+			animation = pain
+		}
+		scripted_animation = duel_wield_weapon
+	}
+	right_portrait = {
+		character = scope:spn_defender
+		triggered_animation = {
+			trigger = {
+				scope:spn_hunt_activity = {
+					has_variable = spn_duel_last_wound
+					var:spn_duel_last_won ?= flag:hunter
+				}
+			}
+			animation = pain
+		}
+		# A wolf in its own shape shows the claws (the hide duel's line, spn_hide.2100).
+		triggered_animation = {
+			trigger = { is_shapeshifted_trigger = yes }
+			animation = aggressive_unarmed
+		}
+		triggered_animation = {
+			trigger = { scope:spn_hunt_activity = { spn_duel_defender_ahead_trigger = yes } }
+			animation = menacing
+		}
+		scripted_animation = duel_wield_weapon
+	}
+
+	trigger = {
+		spn_duel_live_trigger = yes
+		this = scope:spn_hunter
+	}
+	on_trigger_fail = { spn_duel_lapse_effect = yes }
+
+	immediate = {
+		spn_duel_hold_effect = { DAYS = 14 }
+	}
+
+	# Hold the doorway. Guard: beats a Press, loses to Steady.
+	option = {
+		name = spn_duel.0001.guard
+		custom_tooltip = spn_duel_guard_tt
+		spn_duel_hunter_move_effect = { MOVE = guard }
+		ai_chance = {
+			base = 25
+			modifier = { add = 25 has_trait = craven }
+			modifier = { add = 15 has_trait = patient }
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = -15 has_trait = wrathful }
+			# hurt and behind, a man covers up
+			modifier = { add = 15 has_trait = wounded }
+			# and he has seen it come for the throat
+			modifier = { add = 20 scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:press } }
+		}
+	}
+	# Measured blows. Steady: beats a Guard, loses to a Press.
+	option = {
+		name = spn_duel.0001.steady
+		custom_tooltip = spn_duel_steady_tt
+		spn_duel_hunter_move_effect = { MOVE = steady }
+		ai_chance = {
+			base = 40
+			modifier = { add = 15 has_trait = diligent }
+			modifier = { add = 10 has_trait = temperate }
+			modifier = { add = 20 scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:guard } }
+		}
+	}
+	# Press hard. Press: beats Steady, loses to a Guard. With the right kit in hand it is named for it.
+	option = {
+		name = {
+			trigger = { scope:spn_hunt_activity = { var:spn_duel_kit ?= flag:stake } }
+			text = spn_duel.0001.press_stake
+		}
+		name = {
+			trigger = { scope:spn_hunt_activity = { var:spn_duel_kit ?= flag:silver } }
+			text = spn_duel.0001.press_silver
+		}
+		name = {
+			trigger = { scope:spn_hunt_activity = { NOT = { has_variable = spn_duel_kit } } }
+			text = spn_duel.0001.press
+		}
+		custom_tooltip = spn_duel_press_tt
+		if = {
+			limit = { scope:spn_hunt_activity = { has_variable = spn_duel_kit } }
+			custom_tooltip = spn_duel_kit_tt # says where the kit counts: in the odds of every exchange, not in this option
+		}
+		spn_duel_hunter_move_effect = { MOVE = press }
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = wrathful }
+			modifier = { add = 15 has_trait = brave }
+			modifier = { add = 10 has_trait = impatient }
+			modifier = { add = 10 has_trait = zealous }
+			modifier = { add = -20 has_trait = craven }
+			modifier = { add = 15 scope:spn_hunt_activity = { var:spn_duel_d_move ?= flag:steady } }
+		}
+	}
+	# Let the day in. Once: he waited for the day at Cornered.
+	option = {
+		name = spn_duel.0001.light
+		trigger = { spn_duel_light_available_trigger = yes }
+		custom_tooltip = spn_duel_light_tt
+		hidden_effect = { spn_duel_spend_effect = { WHAT = light } }
+		spn_duel_hunter_move_effect = { MOVE = light }
+		ai_chance = {
+			base = 60
+			modifier = { add = 40 scope:spn_hunt_activity = { spn_duel_defender_ahead_trigger = yes } }
+		}
+	}
+	# Call the county's men in. Once: he brought them at Cornered.
+	option = {
+		name = spn_duel.0001.men
+		trigger = { spn_duel_men_available_trigger = yes }
+		custom_tooltip = spn_duel_men_tt
+		hidden_effect = { spn_duel_spend_effect = { WHAT = men } }
+		spn_duel_hunter_move_effect = { MOVE = men }
+		ai_chance = {
+			base = 50
+			modifier = { add = 40 scope:spn_hunt_activity = { spn_duel_defender_ahead_trigger = yes } }
+			modifier = { add = -20 has_trait = arrogant }
+		}
+	}
+}
+
+# ==========================================================================================================
+# .0002 -- the creature chooses, and the exchange is fought.
+# ==========================================================================================================
+spn_duel.0002 = {
+	type = character_event
+	window = duel_event
+	title = spn_duel.0002.t
+	desc = {
+		first_valid = {
+			# The first exchange: the hunter comes through the door, and what is in his hands.
+			triggered_desc = {
+				trigger = { scope:spn_hunt_activity = { var:spn_duel_round = 1 } }
+				desc = {
+					desc = spn_duel.0002.intro
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_kit ?= flag:stake } }
+							desc = spn_duel.0002.sees_stake
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_kit ?= flag:silver } }
+							desc = spn_duel.0002.sees_silver
+						}
+					}
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_edge <= 42 } }
+							desc = spn_duel.0002.lean_strong
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_edge >= 58 } }
+							desc = spn_duel.0002.lean_weak
+						}
+						desc = spn_duel.0002.lean_even
+					}
+				}
+			}
+			# After that: what the hunter did last time, how it went, who is hurt, the count.
+			triggered_desc = {
+				trigger = { always = yes }
+				desc = {
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:guard } }
+							desc = spn_duel.0002.foe_guard
+						}
+						triggered_desc = {
+							trigger = {
+								scope:spn_hunt_activity = {
+									var:spn_duel_h_last ?= flag:press
+									var:spn_duel_kit ?= flag:stake
+								}
+							}
+							desc = spn_duel.0002.foe_press_stake
+						}
+						triggered_desc = {
+							trigger = {
+								scope:spn_hunt_activity = {
+									var:spn_duel_h_last ?= flag:press
+									var:spn_duel_kit ?= flag:silver
+								}
+							}
+							desc = spn_duel.0002.foe_press_silver
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:press } }
+							desc = spn_duel.0002.foe_press
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:light } }
+							desc = spn_duel.0002.foe_light
+						}
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:men } }
+							desc = spn_duel.0002.foe_men
+						}
+						desc = spn_duel.0002.foe_steady
+					}
+					first_valid = {
+						triggered_desc = {
+							trigger = { scope:spn_hunt_activity = { var:spn_duel_last_won ?= flag:defender } }
+							desc = spn_duel.0002.won
+						}
+						desc = spn_duel.0002.lost
+					}
+					triggered_desc = {
+						trigger = {
+							scope:spn_hunt_activity = {
+								has_variable = spn_duel_last_wound
+								var:spn_duel_last_won ?= flag:defender
+							}
+						}
+						desc = spn_duel.0002.foe_hurt
+					}
+					triggered_desc = {
+						trigger = {
+							scope:spn_hunt_activity = {
+								has_variable = spn_duel_last_wound
+								var:spn_duel_last_won ?= flag:hunter
+							}
+						}
+						desc = spn_duel.0002.me_hurt
+					}
+					desc = spn_duel.0002.count
+				}
+			}
+		}
+	}
+	theme = battle
+	override_background = {
+		trigger = { scope:spn_hunt_activity = { has_variable = spn_hunt_waited_daylight } }
+		reference = alley_day
+	}
+	override_background = {
+		trigger = { scope:spn_hunt_activity = { NOT = { has_variable = spn_hunt_waited_daylight } } }
+		reference = alley_night
+	}
+	left_portrait = {
+		character = root
+		triggered_animation = {
+			trigger = {
+				scope:spn_hunt_activity = {
+					has_variable = spn_duel_last_wound
+					var:spn_duel_last_won ?= flag:hunter
+				}
+			}
+			animation = pain
+		}
+		triggered_animation = {
+			trigger = { is_shapeshifted_trigger = yes }
+			animation = aggressive_unarmed
+		}
+		scripted_animation = duel_wield_weapon
+	}
+	right_portrait = {
+		character = scope:spn_hunter
+		triggered_animation = {
+			trigger = {
+				scope:spn_hunt_activity = {
+					has_variable = spn_duel_last_wound
+					var:spn_duel_last_won ?= flag:defender
+				}
+			}
+			animation = pain
+		}
+		triggered_animation = {
+			trigger = { scope:spn_hunt_activity = { spn_duel_hunter_ahead_trigger = yes } }
+			animation = aggressive_sword
+		}
+		scripted_animation = duel_wield_weapon
+	}
+
+	trigger = {
+		spn_duel_live_trigger = yes
+		this = scope:spn_defender
+	}
+	on_trigger_fail = { spn_duel_lapse_effect = yes }
+
+	immediate = {
+		spn_duel_hold_effect = { DAYS = 14 }
+	}
+
+	# Give ground. Guard: beats a Press, loses to Steady.
+	option = {
+		name = spn_duel.0002.guard
+		custom_tooltip = spn_duel_guard_tt
+		spn_duel_defender_move_effect = { MOVE = guard }
+		ai_chance = {
+			base = 25
+			modifier = { add = 25 has_trait = craven }
+			modifier = { add = 15 has_trait = patient }
+			modifier = { add = 10 has_trait = calm }
+			modifier = { add = -15 has_trait = wrathful }
+			modifier = { add = 15 has_trait = wounded }
+			modifier = { add = 20 scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:press } }
+		}
+	}
+	# Meet him head on. Steady: beats a Guard, loses to a Press.
+	option = {
+		name = spn_duel.0002.steady
+		custom_tooltip = spn_duel_steady_tt
+		spn_duel_defender_move_effect = { MOVE = steady }
+		ai_chance = {
+			base = 40
+			modifier = { add = 15 has_trait = diligent }
+			modifier = { add = 10 has_trait = temperate }
+			modifier = { add = 20 scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:guard } }
+		}
+	}
+	# Go for the throat. Press: beats Steady, loses to a Guard.
+	option = {
+		name = spn_duel.0002.press
+		custom_tooltip = spn_duel_press_tt
+		spn_duel_defender_move_effect = { MOVE = press }
+		ai_chance = {
+			base = 30
+			modifier = { add = 20 has_trait = wrathful }
+			modifier = { add = 15 has_trait = brave }
+			modifier = { add = 10 has_trait = impatient }
+			modifier = { add = 10 has_trait = sadistic }
+			modifier = { add = -20 has_trait = craven }
+			modifier = { add = 10 is_shapeshifted_trigger = yes }
+			modifier = { add = 15 scope:spn_hunt_activity = { var:spn_duel_h_last ?= flag:steady } }
+		}
+	}
+	# Let it out. Once: the wolf's shape for the rest of the fight, and every hunter at the door learns what it is.
+	option = {
+		name = spn_duel.0002.shift
+		trigger = { spn_duel_shift_available_trigger = yes }
+		custom_tooltip = spn_duel_shift_tt
+		hidden_effect = {
+			if = {
+				limit = { spn_duel_live_trigger = yes }
+				spn_duel_spend_effect = { WHAT = shift }
+				spn_duel_let_it_out_effect = yes
+			}
+		}
+		spn_duel_defender_move_effect = { MOVE = shift }
+		ai_chance = {
+			base = 40
+			modifier = { add = 60 scope:spn_hunt_activity = { spn_duel_hunter_ahead_trigger = yes } }
+			modifier = { add = 20 has_trait = wrathful }
+			# one whose kind is not known keeps it in while he can
+			modifier = {
+				add = -25
+				NOR = {
+					has_trait = spn_known_werewolf
+					has_trait = spn_known_hybrid
+				}
+			}
+		}
+	}
+	# Put out the light. Once: the hunter did not wait for the day.
+	option = {
+		name = spn_duel.0002.dark
+		trigger = { spn_duel_dark_available_trigger = yes }
+		custom_tooltip = spn_duel_dark_tt
+		hidden_effect = { spn_duel_spend_effect = { WHAT = dark } }
+		spn_duel_defender_move_effect = { MOVE = dark }
+		ai_chance = {
+			base = 60
+			modifier = { add = 40 scope:spn_hunt_activity = { spn_duel_hunter_ahead_trigger = yes } }
+		}
+	}
+}

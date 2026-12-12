@@ -74,6 +74,20 @@ supernatural_hunt = {
 		# The Trailsman is the only reader today: he stops reporting trails you could not act on anyway.
 		scope:host ?= {
 			add_character_flag = { flag = spn_hunt_on_cooldown years = 2 }
+			add_character_flag = { flag = spn_hunter_has_hunted years = 5 } # 2.44: the hunter alerts are for hunters who hunt
+		}
+		# 2.44 (11 Dec): a Monster Hunt has ridden at this trail, so it has been answered: the hunters near it hold it three more
+		# years before someone local may take it up (spn_trail_hunter_may_rise_trigger). A Witch Hunt does not answer a creature.
+		scope:activity ?= {
+			if = {
+				limit = { has_activity_option = { category = special_type option = spn_hunt_kind_monster } }
+				activity_location.county ?= {
+					if = {
+						limit = { has_variable = spn_trail_near_since }
+						set_variable = { name = spn_trail_near_grace value = yes years = 3 }
+					}
+				}
+			}
 		}
 		scope:activity ?= {
 			# 2.41 (WORK-ORDER-2.41 §1.3 B5, §1.4, §1.6) -- THE QUARRY IS CHOSEN, NOT COPIED. Until 2.41 the hunt banked
@@ -840,6 +854,9 @@ supernatural_hunt = {
 				# culprit's one chance to act BEFORE Cornered, and it only comes once the hunter has actually
 				# got somewhere -- the bar past 60. Fired here rather than from the pool because the pool runs
 				# on the host and this event's root is the creature.
+				# 2.44 round 8 (Thomas, 10 Dec: "if the hunter is openly asking the public... you can receive word"): a hunter
+				# who chose to ask openly (spn_hunt_approach_open) is heard of sooner, from 55. (Not lower: the bar starts at
+				# 35 and asking openly is itself +10, so 45 was met in the first week of every open hunt.)
 				if = {
 					limit = {
 						this = scope:host
@@ -848,7 +865,13 @@ supernatural_hunt = {
 							NOT = { has_variable = spn_hunt_ev_0155 }
 							exists = var:spn_hunt_culprit
 							exists = var:spn_hunt_success_chance
-							var:spn_hunt_success_chance >= 60
+							OR = {
+								var:spn_hunt_success_chance >= 60
+								AND = {
+									var:spn_hunt_success_chance >= 55
+									has_activity_option = { category = spn_hunt_approach option = spn_hunt_approach_open }
+								}
+							}
 							var:spn_hunt_culprit = { is_alive = yes }
 						}
 					}
@@ -869,7 +892,11 @@ supernatural_hunt = {
 						scope:activity.var:spn_hunt_culprit = { trigger_event = { id = spn_hunt.0716 days = { 1 4 } } }
 					}
 					else = {
-						scope:activity.var:spn_hunt_culprit = { trigger_event = { id = spn_hunt.0155 days = { 1 4 } } }
+						# 2.44 round 8: someone who cares about the creature brings the word (spn_warning_find_teller_effect).
+						scope:activity.var:spn_hunt_culprit = {
+							spn_warning_find_teller_effect = yes
+							trigger_event = { id = spn_hunt.0155 days = { 1 4 } }
+						}
 					}
 				}
 			}
